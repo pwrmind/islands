@@ -7,20 +7,22 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #0b131e; color: #e2e8f0; overflow: hidden; display: flex; height: 100vh; }
-    
+
     #canvas-container { flex: 1; position: relative; cursor: grab; }
     #canvas-container:active { cursor: grabbing; }
     svg, canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
     canvas { pointer-events: none; }
+    .island-group { cursor: pointer; }
+    .island-group:hover path { filter: brightness(1.18); }
 
     #sidebar {
-      width: 340px; background: #111b29; border-left: 1px solid #1e293b;
-      padding: 20px; display: flex; flex-direction: column; gap: 16px; z-index: 10;
+      width: 360px; background: #111b29; border-left: 1px solid #1e293b;
+      padding: 16px; display: flex; flex-direction: column; gap: 14px; z-index: 10;
       overflow-y: auto;
     }
     h1 { font-size: 18px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
     .subtitle { font-size: 12px; color: #94a3b8; margin-top: -10px; }
-    
+
     .controls { display: flex; gap: 8px; flex-wrap: wrap; }
     button {
       background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
@@ -31,25 +33,32 @@
     button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
     .card {
-      background: #162233; border: 1px solid #1e293b; border-radius: 8px; padding: 14px;
+      background: #162233; border: 1px solid #1e293b; border-radius: 8px; padding: 12px;
     }
-    .card-title { font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 10px; }
-    
-    .stat-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+    .card-title { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 8px; letter-spacing: 0.5px; }
+
+    .stat-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; align-items: center; }
     .stat-val { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-    .bar-bg { width: 100%; height: 6px; background: #0f172a; border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
-    .bar-fill { height: 100%; transition: width 0.2s; }
+    .bar-bg { width: 100%; height: 5px; background: #0f172a; border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+    .bar-fill { height: 100%; transition: width 0.3s; }
 
-    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 4px; color: #cbd5e1; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 
     #log {
-      font-size: 11px; color: #94a3b8; max-height: 150px; overflow-y: auto;
+      font-size: 11px; color: #94a3b8; max-height: 130px; overflow-y: auto;
       display: flex; flex-direction: column; gap: 4px;
     }
-    .log-entry { border-left: 2px solid #38bdf8; padding-left: 6px; }
-    .hint { font-size: 11px; color: #64748b; line-height: 1.4; }
+    .log-entry { border-left: 2px solid #38bdf8; padding-left: 6px; line-height: 1.3; }
+    .hint { font-size: 11px; color: #64748b; line-height: 1.45; }
+
+    .status-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 10px;
+      font-size: 11px; font-weight: 600;
+    }
+
+    #sparkline { width: 100%; height: 64px; background: #0f172a; border-radius: 4px; margin-bottom: 6px; }
   </style>
 </head>
 <body>
@@ -88,10 +97,15 @@
   <div class="card" id="inspector">
     <div class="card-title">Инспектор: <span id="insp-name" style="color:#38bdf8">Кликните на остров</span></div>
     <div id="insp-content" style="display:none;">
-      <div class="stat-row"><span>Население:</span><span class="stat-val" id="insp-pop">0</span></div>
+      <div class="stat-row" style="margin-bottom:8px;">
+        <span>Статус:</span>
+        <span id="insp-status" class="status-badge" style="background:#334155;color:#e2e8f0;">—</span>
+      </div>
+      <svg id="sparkline" viewBox="0 0 300 64" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="stat-row" style="margin-top:6px;"><span>Население:</span><span class="stat-val" id="insp-pop">0</span></div>
       <div class="stat-row"><span>Уровень технологий:</span><span class="stat-val" id="insp-tech">0</span></div>
       <div class="bar-bg"><div id="bar-tech" class="bar-fill" style="background:#38bdf8; width:0%"></div></div>
-      
+
       <div class="stat-row"><span>Запасы еды:</span><span class="stat-val" id="insp-food">0</span></div>
       <div class="bar-bg"><div id="bar-food" class="bar-fill" style="background:#22c55e; width:0%"></div></div>
 
@@ -105,9 +119,10 @@
 
   <div class="card">
     <div class="card-title">Потоки на карте</div>
-    <div class="legend-item"><div class="dot" style="background:#f59e0b"></div>Торговля (Еда / Ресурсы)</div>
-    <div class="legend-item"><div class="dot" style="background:#38bdf8"></div>Обмен знаниями (Технологии)</div>
-    <div class="legend-item"><div class="dot" style="background:#10b981"></div>Колонизация / Миграция</div>
+    <div class="legend-item"><div class="dot" style="background:#f59e0b"></div>Торговля</div>
+    <div class="legend-item"><div class="dot" style="background:#38bdf8"></div>Обмен знаниями</div>
+    <div class="legend-item"><div class="dot" style="background:#10b981"></div>Колонизация</div>
+    <div class="legend-item" style="margin-top:6px;color:#64748b;">Яркость линии = активность за последние годы</div>
   </div>
 
   <div class="card">
@@ -116,7 +131,8 @@
   </div>
 
   <div class="hint">
-    💡 <b>Колесико мыши:</b> при отдалении карта переходит в режим абстрактного графа связей (как Mini Motorways).
+    💡 <b>Наведение на остров:</b> подсвечивает только его маршруты.<br>
+    💡 <b>Колесико мыши:</b> при отдалении карта переходит в режим абстрактного графа.
   </div>
 </div>
 
@@ -140,7 +156,8 @@ let state = {
   islands: [],
   routes: [],
   packets: [],
-  selectedIslandId: null
+  selectedIslandId: null,
+  hoveredIslandId: null
 };
 
 const NAMES = ["Аура", "Веста", "Кронос", "Тарсис", "Нексус", "Оазис", "Мираж", "Элизиум", "Борей", "Зефир", "Гелиос", "Атлас", "Нова", "Сигма"];
@@ -148,6 +165,7 @@ const NAMES = ["Аура", "Веста", "Кронос", "Тарсис", "Нек
 const gMain = svg.append('g');
 const gRoutes = gMain.append('g');
 const gIslands = gMain.append('g');
+const gBadges = gMain.append('g');
 const gNodes = gMain.append('g').style('opacity', 0);
 
 const zoom = d3.zoom()
@@ -155,14 +173,18 @@ const zoom = d3.zoom()
   .on('zoom', (event) => {
     state.zoomTransform = event.transform;
     gMain.attr('transform', event.transform);
-    
     const k = event.transform.k;
     const graphOpacity = Math.max(0, Math.min(1, (0.95 - k) * 4));
     gNodes.style('opacity', graphOpacity);
     gIslands.style('opacity', 1 - graphOpacity * 0.7);
+    gBadges.style('opacity', 1 - graphOpacity * 0.9);
   });
 
 svg.call(zoom);
+
+function routeKey(a, b) {
+  return [a, b].sort((x, y) => x - y).join('-');
+}
 
 function addLog(text) {
   const log = document.getElementById('log');
@@ -178,13 +200,16 @@ function generateWorld() {
   state.islands = [];
   state.routes = [];
   state.packets = [];
+  state.selectedIslandId = null;
+  state.hoveredIslandId = null;
   document.getElementById('log').innerHTML = '';
+  document.getElementById('insp-content').style.display = 'none';
+  document.getElementById('insp-name').textContent = 'Кликните на остров';
 
   const numIslands = 11;
   const centers = [];
   for (let i = 0; i < numIslands; i++) {
-    let cx, cy, tooClose;
-    let attempts = 0;
+    let cx, cy, tooClose, attempts = 0;
     do {
       tooClose = false;
       cx = 120 + Math.random() * (width - 240);
@@ -198,8 +223,7 @@ function generateWorld() {
     centers.push({
       id: i,
       name: NAMES[i % NAMES.length],
-      x: cx,
-      y: cy,
+      x: cx, y: cy,
       radius: 45 + Math.random() * 35,
       inhabited: i < 7,
       fertility: 0.6 + Math.random() * 0.8,
@@ -207,15 +231,15 @@ function generateWorld() {
       food: i < 7 ? 100 : 200,
       tech: i < 7 ? Math.random() * 15 : 0,
       discovered: new Set([i]),
-      cells: []
+      cells: [],
+      history: [],
+      lastRecordedYear: 0,
+      colonizedYear: i < 7 ? 0 : null
     });
   }
 
   const numPoints = 1200;
-  const points = Array.from({ length: numPoints }, () => [
-    Math.random() * width,
-    Math.random() * height
-  ]);
+  const points = Array.from({ length: numPoints }, () => [Math.random() * width, Math.random() * height]);
   const delaunay = d3.Delaunay.from(points);
   const voronoi = delaunay.voronoi([0, 0, width, height]);
 
@@ -223,7 +247,6 @@ function generateWorld() {
     const poly = voronoi.cellPolygon(i);
     if (!poly) continue;
     const [px, py] = points[i];
-
     for (let c of centers) {
       const dist = Math.hypot(px - c.x, py - c.y);
       const noise = Math.sin(px * 0.05) * 10 + Math.cos(py * 0.05) * 10;
@@ -236,9 +259,9 @@ function generateWorld() {
   }
 
   state.islands = centers;
-  state.selectedIslandId = 0;
   addLog("Архипелаг сформирован. Изолированные племена начинают развитие.");
   renderStaticMap();
+  state.selectedIslandId = 0;
 }
 
 function getBiomeColor(biome) {
@@ -250,15 +273,16 @@ function getBiomeColor(biome) {
 function renderStaticMap() {
   gIslands.selectAll('*').remove();
   gNodes.selectAll('*').remove();
+  gBadges.selectAll('*').remove();
+  gRoutes.selectAll('*').remove();
 
   state.islands.forEach(isl => {
     const group = gIslands.append('g')
       .attr('class', 'island-group')
       .style('cursor', 'pointer')
-      .on('click', () => {
-        state.selectedIslandId = isl.id;
-        updateUI();
-      });
+      .on('click', () => { state.selectedIslandId = isl.id; updateUI(); })
+      .on('mouseenter', () => { state.hoveredIslandId = isl.id; })
+      .on('mouseleave', () => { state.hoveredIslandId = null; });
 
     group.selectAll('path')
       .data(isl.cells)
@@ -270,6 +294,7 @@ function renderStaticMap() {
       .attr('stroke-width', 0.8);
 
     group.append('text')
+      .attr('class', 'island-name')
       .attr('x', isl.x)
       .attr('y', isl.y + isl.radius + 14)
       .attr('text-anchor', 'middle')
@@ -277,226 +302,400 @@ function renderStaticMap() {
       .attr('font-size', '11px')
       .attr('font-weight', '600')
       .text(isl.name);
-const node = gNodes.append('g')
-.attr('transform', 'translate(' + isl.x + ',' + isl.y + ')')
-.style('cursor', 'pointer')
-.on('click', () => {
-state.selectedIslandId = isl.id;
-updateUI();
-});
-node.append('circle')
-.attr('r', 18)
-.attr('fill', '#1e293b')
-.attr('stroke', '#38bdf8')
-.attr('stroke-width', 2.5);
-node.append('text')
-.attr('y', 4)
-.attr('text-anchor', 'middle')
-.attr('fill', '#fff')
-.attr('font-size', '10px')
-.attr('font-weight', 'bold')
-.text(isl.name.slice(0, 3).toUpperCase());
-});
+  });
+
+  // Абстрактные узлы для режима графа
+  const nodes = gNodes.selectAll('.node').data(state.islands, d => d.id);
+  const nodeEnter = nodes.enter().append('g')
+    .attr('class', 'node')
+    .attr('transform', d => 'translate(' + d.x + ',' + d.y + ')')
+    .style('cursor', 'pointer')
+    .on('click', (event, d) => { state.selectedIslandId = d.id; updateUI(); })
+    .on('mouseenter', (event, d) => { state.hoveredIslandId = d.id; })
+    .on('mouseleave', () => { state.hoveredIslandId = null; });
+  nodeEnter.append('circle')
+    .attr('class', 'node-circle')
+    .attr('fill', '#1e293b')
+    .attr('stroke', '#38bdf8')
+    .attr('stroke-width', 2.5);
+  nodeEnter.append('text')
+    .attr('y', 4)
+    .attr('text-anchor', 'middle')
+    .attr('fill', '#fff')
+    .attr('font-size', '10px')
+    .attr('font-weight', 'bold')
+    .text(d => d.name.slice(0, 3).toUpperCase());
+
+  // Бейджи статусов над островами
+  const badges = gBadges.selectAll('.badge').data(state.islands, d => d.id);
+  const badgeEnter = badges.enter().append('g')
+    .attr('class', 'badge')
+    .attr('transform', d => 'translate(' + d.x + ',' + (d.y - d.radius - 12) + ')');
+  badgeEnter.append('text')
+    .attr('class', 'badge-text')
+    .attr('text-anchor', 'middle')
+    .attr('font-size', '16');
 }
+
 function getProfessions(isl) {
-if (!isl.inhabited || isl.pop <= 0) return { farmers: 0, inventors: 0, merchants: 0, explorers: 0 };
-const foodRatio = Math.min(1, isl.food / (isl.pop * 1.5));
-const farmerShare = 0.65 - foodRatio * 0.35;
-const explorerShare = isl.tech > 20 ? 0.15 : 0.05;
-const merchantShare = isl.discovered.size > 1 ? 0.2 : 0.05;
-const inventorShare = Math.max(0.05, 1 - farmerShare - explorerShare - merchantShare);
-return {
-farmers: Math.round(isl.pop * farmerShare),
-inventors: Math.round(isl.pop * inventorShare),
-merchants: Math.round(isl.pop * merchantShare),
-explorers: Math.round(isl.pop * explorerShare)
-};
+  if (!isl.inhabited || isl.pop <= 0) return { farmers: 0, inventors: 0, merchants: 0, explorers: 0 };
+  const foodRatio = Math.min(1, isl.food / (isl.pop * 1.5));
+  const farmerShare = 0.65 - foodRatio * 0.35;
+  const explorerShare = isl.tech > 20 ? 0.15 : 0.05;
+  const merchantShare = isl.discovered.size > 1 ? 0.2 : 0.05;
+  const inventorShare = Math.max(0.05, 1 - farmerShare - explorerShare - merchantShare);
+  return {
+    farmers: Math.round(isl.pop * farmerShare),
+    inventors: Math.round(isl.pop * inventorShare),
+    merchants: Math.round(isl.pop * merchantShare),
+    explorers: Math.round(isl.pop * explorerShare)
+  };
 }
+
+function getStatus(isl) {
+  if (!isl.inhabited) return { icon: '', color: '#475569', label: 'Необитаем', badgeBg: '#334155' };
+  if (isl.pop < 15) return { icon: '💀', color: '#ef4444', label: 'Вымирающая колония', badgeBg: '#7f1d1d' };
+  if (isl.food < isl.pop * 0.5) return { icon: '⚠️', color: '#ef4444', label: 'Голод', badgeBg: '#7f1d1d' };
+
+  const inhabited = state.islands.filter(i => i.inhabited);
+  const maxTech = inhabited.length ? Math.max(...inhabited.map(i => i.tech)) : 0;
+  if (isl.tech > maxTech * 0.85 && isl.tech > 50) return { icon: '💡', color: '#38bdf8', label: 'Научный хаб', badgeBg: '#075985' };
+  if (isl.food > isl.pop * 3 && isl.fertility > 1.1) return { icon: '🌾', color: '#22c55e', label: 'Аграрный донор', badgeBg: '#14532d' };
+  if (isl.colonizedYear !== null && state.year - isl.colonizedYear < 40) {
+    return { icon: '🌱', color: '#10b981', label: 'Молодая колония', badgeBg: '#064e3b' };
+  }
+  return { icon: '', color: '', label: 'Развивающийся', badgeBg: '#334155' };
+}
+
 function simulationTick(dt) {
-if (state.paused) return;
-const step = dt * state.speed;
-state.year += step * 0.5;
-state.islands.forEach(isl => {
-if (!isl.inhabited) return;
-const profs = getProfessions(isl);
-const foodProduced = profs.farmers * 0.45 * isl.fertility * step;
-const foodConsumed = isl.pop * 0.22 * step;
-isl.food = Math.max(0, Math.min(2000, isl.food + foodProduced - foodConsumed));
-if (isl.food > isl.pop * 0.5) {
-isl.pop += isl.pop * 0.015 * step;
-} else if (isl.food <= 5) {
-isl.pop = Math.max(10, isl.pop - isl.pop * 0.03 * step);
+  if (state.paused) return;
+  const step = dt * state.speed;
+  state.year += step * 0.5;
+
+  state.islands.forEach(isl => {
+    if (!isl.inhabited) return;
+    const profs = getProfessions(isl);
+
+    const foodProduced = profs.farmers * 0.45 * isl.fertility * step;
+    const foodConsumed = isl.pop * 0.22 * step;
+    isl.food = Math.max(0, Math.min(2000, isl.food + foodProduced - foodConsumed));
+
+    if (isl.food > isl.pop * 0.5) {
+      isl.pop += isl.pop * 0.015 * step;
+    } else if (isl.food <= 5) {
+      isl.pop = Math.max(10, isl.pop - isl.pop * 0.03 * step);
+    }
+    isl.tech += profs.inventors * 0.08 * step;
+
+    // История для спарклайна
+    const currentYear = Math.floor(state.year);
+    if (currentYear - isl.lastRecordedYear >= 4) {
+      isl.lastRecordedYear = currentYear;
+      isl.history.push({ year: currentYear, pop: isl.pop, tech: isl.tech, food: isl.food });
+      if (isl.history.length > 80) isl.history.shift();
+    }
+
+    // Открытие новых островов
+    if (isl.tech >= 25 && Math.random() < 0.015 * profs.explorers * step) {
+      const unknown = state.islands.filter(other => !isl.discovered.has(other.id));
+      if (unknown.length > 0) {
+        unknown.sort((a, b) => Math.hypot(a.x - isl.x, a.y - isl.y) - Math.hypot(b.x - isl.x, b.y - isl.y));
+        const target = unknown[0];
+        const dist = Math.hypot(target.x - isl.x, target.y - isl.y);
+        if (dist < 150 + isl.tech * 3.5) {
+          isl.discovered.add(target.id);
+          target.discovered.add(isl.id);
+          const rid = routeKey(isl.id, target.id);
+          if (!state.routes.find(r => r.id === rid)) {
+            state.routes.push({
+              id: rid,
+              source: isl,
+              target: target,
+              volume: 1,
+              lastActivity: state.year
+            });
+            addLog('Остров <b>' + isl.name + '</b> открыл путь к острову <b>' + target.name + '</b>!');
+          }
+          if (!target.inhabited && isl.pop > 60) {
+            target.inhabited = true;
+            target.pop = 25;
+            isl.pop -= 25;
+            target.tech = isl.tech * 0.7;
+            target.colonizedYear = Math.floor(state.year);
+            spawnPacket(isl, target, 'migration');
+            addLog('Поселенцы с <b>' + isl.name + '</b> основали колонию на <b>' + target.name + '</b>!');
+          }
+        }
+      }
+    }
+
+    // Торговля и диффузия знаний по открытым путям
+    isl.discovered.forEach(targetId => {
+      if (targetId === isl.id) return;
+      const target = state.islands[targetId];
+      if (!target.inhabited) return;
+      if (isl.food > target.food + 80 && Math.random() < 0.04 * step) {
+        const amount = 25;
+        isl.food -= amount;
+        spawnPacket(isl, target, 'trade', amount);
+      }
+      if (isl.tech > target.tech + 10 && Math.random() < 0.03 * step) {
+        spawnPacket(isl, target, 'tech', (isl.tech - target.tech) * 0.05);
+      }
+    });
+  });
+
+  // Движение пакетов
+  for (let i = state.packets.length - 1; i >= 0; i--) {
+    const p = state.packets[i];
+    p.progress += (0.012 + (p.source.tech * 0.0002)) * step;
+    if (p.progress >= 1) {
+      if (p.type === 'trade') p.target.food += p.value;
+      if (p.type === 'tech') p.target.tech += p.value;
+      state.packets.splice(i, 1);
+    }
+  }
 }
-isl.tech += profs.inventors * 0.08 * step;
-if (isl.tech >= 25 && Math.random() < 0.015 * profs.explorers * step) {
-const unknown = state.islands.filter(other => !isl.discovered.has(other.id));
-if (unknown.length > 0) {
-unknown.sort((a, b) => Math.hypot(a.x - isl.x, a.y - isl.y) - Math.hypot(b.x - isl.x, b.y - isl.y));
-const target = unknown[0];
-const dist = Math.hypot(target.x - isl.x, target.y - isl.y);
-if (dist < 150 + isl.tech * 3.5) {
-isl.discovered.add(target.id);
-target.discovered.add(isl.id);
-const routeId = [isl.id, target.id].sort().join('-');
-if (!state.routes.find(r => r.id === routeId)) {
-state.routes.push({
-id: routeId,
-source: isl,
-target: target,
-volume: 1
-});
-addLog('Остров ' + isl.name + ' открыл путь к острову ' + target.name + '!');
-}
-if (!target.inhabited && isl.pop > 60) {
-target.inhabited = true;
-target.pop = 25;
-isl.pop -= 25;
-target.tech = isl.tech * 0.7;
-spawnPacket(isl, target, 'migration');
-addLog('Поселенцы с ' + isl.name + ' основали колонию на ' + target.name + '!');
-}
-}
-}
-}
-isl.discovered.forEach(targetId => {
-if (targetId === isl.id) return;
-const target = state.islands[targetId];
-if (!target.inhabited) return;
-if (isl.food > target.food + 80 && Math.random() < 0.04 * step) {
-const amount = 25;
-isl.food -= amount;
-spawnPacket(isl, target, 'trade', amount);
-}
-if (isl.tech > target.tech + 10 && Math.random() < 0.03 * step) {
-spawnPacket(isl, target, 'tech', (isl.tech - target.tech) * 0.05);
-}
-});
-});
-for (let i = state.packets.length - 1; i >= 0; i--) {
-const p = state.packets[i];
-p.progress += (0.012 + (p.source.tech * 0.0002)) * step;
-if (p.progress >= 1) {
-if (p.type === 'trade') p.target.food += p.value;
-if (p.type === 'tech') p.target.tech += p.value;
-state.packets.splice(i, 1);
-}
-}
-}
+
 function spawnPacket(source, target, type, value = 0) {
-if (state.packets.length > 400) return;
-state.packets.push({ source, target, type, value, progress: 0 });
+  if (state.packets.length > 400) return;
+  state.packets.push({ source, target, type, value, progress: 0 });
+  const rid = routeKey(source.id, target.id);
+  const route = state.routes.find(r => r.id === rid);
+  if (route) route.lastActivity = state.year;
 }
+
 function getCurvePoint(p0, p1, t) {
-const mx = (p0.x + p1.x) / 2;
-const my = (p0.y + p1.y) / 2;
-const dx = p1.x - p0.x;
-const dy = p1.y - p0.y;
-const cx = mx - dy * 0.15;
-const cy = my + dx * 0.15;
-const x = (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * cx + t * t * p1.x;
-const y = (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * cy + t * t * p1.y;
-return { x, y, cx, cy };
+  const mx = (p0.x + p1.x) / 2;
+  const my = (p0.y + p1.y) / 2;
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const cx = mx - dy * 0.15;
+  const cy = my + dx * 0.15;
+  const x = (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * cx + t * t * p1.x;
+  const y = (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * cy + t * t * p1.y;
+  return { x, y, cx, cy };
 }
+
 function renderFrame() {
-const techScale = d3.scaleSequential(d3.interpolateBlues).domain([0, 100]);
-const foodScale = d3.scaleSequential(d3.interpolateYlGn).domain([0, 600]);
-gIslands.selectAll('.island-group').each(function(d, i) {
-const isl = state.islands[i];
-if (!isl) return;
-d3.select(this).selectAll('path')
-.attr('fill', cell => {
-if (state.lens === 'tech') return isl.inhabited ? techScale(Math.min(100, isl.tech)) : '#1e293b';
-if (state.lens === 'food') return isl.inhabited ? foodScale(Math.min(600, isl.food)) : '#1e293b';
-return getBiomeColor(cell.biome);
-});
-});
-const routeLines = gRoutes.selectAll('path').data(state.routes, d => d.id);
-routeLines.enter()
-.append('path')
-.attr('fill', 'none')
-.attr('stroke', '#38bdf8')
-.attr('stroke-opacity', 0.25)
-.attr('stroke-width', 1.5)
-.attr('stroke-dasharray', '4,4')
-.merge(routeLines)
-.attr('d', d => {
-const pt = getCurvePoint(d.source, d.target, 0.5);
-return 'M ' + d.source.x + ' ' + d.source.y + ' Q ' + pt.cx + ' ' + pt.cy + ' ' + d.target.x + ' ' + d.target.y;
-});
-ctx.clearRect(0, 0, width, height);
-ctx.save();
-ctx.translate(state.zoomTransform.x, state.zoomTransform.y);
-ctx.scale(state.zoomTransform.k, state.zoomTransform.k);
-state.packets.forEach(p => {
-const pos = getCurvePoint(p.source, p.target, p.progress);
-ctx.beginPath();
-ctx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2);
-ctx.fillStyle = p.type === 'trade' ? '#f59e0b' : (p.type === 'tech' ? '#38bdf8' : '#10b981');
-ctx.fill();
-});
-ctx.restore();
+  // Окрас островов по линзе
+  const techScale = d3.scaleSequential(d3.interpolateBlues).domain([0, 100]);
+  const foodScale = d3.scaleSequential(d3.interpolateYlGn).domain([0, 600]);
+
+  gIslands.selectAll('.island-group').each(function (d, i) {
+    const isl = state.islands[i];
+    if (!isl) return;
+    d3.select(this).selectAll('path')
+      .attr('fill', cell => {
+        if (state.lens === 'tech') return isl.inhabited ? techScale(Math.min(100, isl.tech)) : '#1e293b';
+        if (state.lens === 'food') return isl.inhabited ? foodScale(Math.min(600, isl.food)) : '#1e293b';
+        return getBiomeColor(cell.biome);
+      });
+  });
+
+  // Размер подписи по населению
+  gIslands.selectAll('.island-name').each(function (d, i) {
+    const isl = state.islands[i];
+    if (!isl) return;
+    d3.select(this).attr('font-size', (10 + Math.min(6, Math.sqrt(isl.pop || 0) / 6)) + 'px');
+  });
+
+  // Маршруты: яркость и толщина по активности + hover-фокус
+  const routeLines = gRoutes.selectAll('path').data(state.routes, d => d.id);
+  routeLines.enter()
+    .append('path')
+    .attr('fill', 'none')
+    .attr('stroke', '#38bdf8')
+    .merge(routeLines)
+    .attr('d', d => {
+      const pt = getCurvePoint(d.source, d.target, 0.5);
+      return 'M ' + d.source.x + ' ' + d.source.y + ' Q ' + pt.cx + ' ' + pt.cy + ' ' + d.target.x + ' ' + d.target.y;
+    })
+    .attr('stroke-opacity', d => {
+      const age = state.year - (d.lastActivity || 0);
+      let base;
+      if (age < 2) base = 0.85;
+      else if (age < 8) base = 0.5;
+      else if (age < 20) base = 0.22;
+      else if (age < 50) base = 0.08;
+      else base = 0.03;
+      if (state.hoveredIslandId !== null) {
+        const rel = d.source.id === state.hoveredIslandId || d.target.id === state.hoveredIslandId;
+        base = rel ? Math.min(1, base * 1.5 + 0.4) : base * 0.1;
+      }
+      return base;
+    })
+    .attr('stroke-width', d => {
+      const age = state.year - (d.lastActivity || 0);
+      let w = age < 2 ? 3 : age < 8 ? 2 : age < 20 ? 1.2 : 0.8;
+      if (state.hoveredIslandId !== null) {
+        const rel = d.source.id === state.hoveredIslandId || d.target.id === state.hoveredIslandId;
+        if (rel) w *= 1.6;
+      }
+      return w;
+    });
+
+  // Бейджи статусов
+  gBadges.selectAll('.badge').each(function (d) {
+    const status = getStatus(d);
+    d3.select(this).select('.badge-text')
+      .text(status.icon)
+      .attr('fill', status.color)
+      .style('opacity', status.icon ? 1 : 0);
+  });
+
+  // Узлы графа: размер по населению
+  gNodes.selectAll('.node-circle')
+    .attr('r', d => 10 + Math.min(22, Math.sqrt(d.pop || 0) * 1.1));
+
+  // Canvas: пакеты с хвостами
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.translate(state.zoomTransform.x, state.zoomTransform.y);
+  ctx.scale(state.zoomTransform.k, state.zoomTransform.k);
+
+  state.packets.forEach(p => {
+    const rgb = p.type === 'trade' ? [245, 158, 11] : (p.type === 'tech' ? [56, 189, 248] : [16, 185, 129]);
+    // хвост
+    for (let i = 3; i >= 1; i--) {
+      const t = p.progress - i * 0.015;
+      if (t < 0) continue;
+      const tp = getCurvePoint(p.source, p.target, t);
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, Math.max(0.5, 2.5 - i * 0.5), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (0.4 - i * 0.1) + ')';
+      ctx.fill();
+    }
+    // голова
+    const pos = getCurvePoint(p.source, p.target, p.progress);
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
+    ctx.fill();
+  });
+
+  ctx.restore();
 }
+
+let lastSparklineUpdate = 0;
+
+function renderSparkline(isl) {
+  const svgEl = d3.select('#sparkline');
+  svgEl.selectAll('*').remove();
+  const data = isl.history || [];
+  if (data.length < 2) {
+    svgEl.append('text')
+      .attr('x', 150).attr('y', 34)
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#475569')
+      .attr('font-size', '11')
+      .text('Недостаточно данных для истории');
+    return;
+  }
+  const w = 300, h = 64, pad = 6;
+  const minYear = data[0].year;
+  const maxYear = data[data.length - 1].year;
+  const maxPop = Math.max(10, ...data.map(d => d.pop));
+  const maxTech = Math.max(10, ...data.map(d => d.tech));
+
+  const xS = d3.scaleLinear().domain([minYear, maxYear === minYear ? minYear + 1 : maxYear]).range([pad, w - pad]);
+  const popS = d3.scaleLinear().domain([0, maxPop]).range([h - pad, pad]);
+  const techS = d3.scaleLinear().domain([0, maxTech]).range([h - pad, pad]);
+
+  const popLine = d3.line().x(d => xS(d.year)).y(d => popS(d.pop));
+  const techLine = d3.line().x(d => xS(d.year)).y(d => techS(d.tech));
+
+  svgEl.append('path').attr('d', popLine(data))
+    .attr('fill', 'none').attr('stroke', '#22c55e').attr('stroke-width', 2);
+  svgEl.append('path').attr('d', techLine(data))
+    .attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.5).attr('stroke-dasharray', '3,3');
+
+  svgEl.append('text').attr('x', pad + 2).attr('y', 12).attr('fill', '#22c55e').attr('font-size', '9').text('Население');
+  svgEl.append('text').attr('x', pad + 70).attr('y', 12).attr('fill', '#38bdf8').attr('font-size', '9').text('Наука');
+  svgEl.append('text').attr('x', pad).attr('y', h - 2).attr('fill', '#64748b').attr('font-size', '9').text(minYear);
+  svgEl.append('text').attr('x', w - pad).attr('y', h - 2).attr('text-anchor', 'end').attr('fill', '#64748b').attr('font-size', '9').text(maxYear);
+}
+
 function updateUI() {
-document.getElementById('year-val').textContent = Math.floor(state.year);
-const inhabited = state.islands.filter(i => i.inhabited);
-const totalPop = inhabited.reduce((sum, i) => sum + Math.floor(i.pop), 0);
-document.getElementById('stat-islands').textContent = inhabited.length + ' / ' + state.islands.length;
-document.getElementById('stat-pop').textContent = totalPop;
-document.getElementById('stat-routes').textContent = state.routes.length;
-const isl = state.islands[state.selectedIslandId];
-if (isl) {
-document.getElementById('insp-name').textContent = isl.name + (isl.inhabited ? '' : ' (Необитаем)');
-document.getElementById('insp-content').style.display = 'block';
-document.getElementById('insp-pop').textContent = Math.floor(isl.pop);
-document.getElementById('insp-tech').textContent = isl.tech.toFixed(1);
-document.getElementById('bar-tech').style.width = Math.min(100, isl.tech) + '%';
-document.getElementById('insp-food').textContent = Math.floor(isl.food);
-document.getElementById('bar-food').style.width = Math.min(100, (isl.food / 500) * 100) + '%';
-const profs = getProfessions(isl);
-document.getElementById('prof-farmers').textContent = profs.farmers;
-document.getElementById('prof-inventors').textContent = profs.inventors;
-document.getElementById('prof-merchants').textContent = profs.merchants;
-document.getElementById('prof-explorers').textContent = profs.explorers;
+  const now = performance.now();
+  document.getElementById('year-val').textContent = Math.floor(state.year);
+
+  const inhabited = state.islands.filter(i => i.inhabited);
+  const totalPop = inhabited.reduce((sum, i) => sum + Math.floor(i.pop), 0);
+  document.getElementById('stat-islands').textContent = inhabited.length + ' / ' + state.islands.length;
+  document.getElementById('stat-pop').textContent = totalPop;
+  document.getElementById('stat-routes').textContent = state.routes.length;
+
+  const isl = state.islands[state.selectedIslandId];
+  if (!isl) return;
+
+  document.getElementById('insp-name').textContent = isl.name;
+  document.getElementById('insp-content').style.display = 'block';
+
+  const status = getStatus(isl);
+  const statusEl = document.getElementById('insp-status');
+  statusEl.textContent = status.label;
+  statusEl.style.background = status.badgeBg;
+  statusEl.style.color = status.color || '#e2e8f0';
+
+  document.getElementById('insp-pop').textContent = Math.floor(isl.pop);
+  document.getElementById('insp-tech').textContent = isl.tech.toFixed(1);
+  document.getElementById('bar-tech').style.width = Math.min(100, isl.tech) + '%';
+  document.getElementById('insp-food').textContent = Math.floor(isl.food);
+  document.getElementById('bar-food').style.width = Math.min(100, (isl.food / 500) * 100) + '%';
+
+  const profs = getProfessions(isl);
+  document.getElementById('prof-farmers').textContent = profs.farmers;
+  document.getElementById('prof-inventors').textContent = profs.inventors;
+  document.getElementById('prof-merchants').textContent = profs.merchants;
+  document.getElementById('prof-explorers').textContent = profs.explorers;
+
+  if (now - lastSparklineUpdate > 400) {
+    lastSparklineUpdate = now;
+    renderSparkline(isl);
+  }
 }
-}
-document.getElementById('btn-pause').onclick = function() {
-state.paused = !state.paused;
-this.textContent = state.paused ? 'Продолжить' : 'Пауза';
-this.classList.toggle('active', state.paused);
+
+document.getElementById('btn-pause').onclick = function () {
+  state.paused = !state.paused;
+  this.textContent = state.paused ? 'Продолжить' : 'Пауза';
+  this.classList.toggle('active', state.paused);
 };
-document.getElementById('btn-speed-1').onclick = function() {
-state.speed = 1;
-document.getElementById('btn-speed-1').classList.add('active');
-document.getElementById('btn-speed-3').classList.remove('active');
+document.getElementById('btn-speed-1').onclick = function () {
+  state.speed = 1;
+  document.getElementById('btn-speed-1').classList.add('active');
+  document.getElementById('btn-speed-3').classList.remove('active');
 };
-document.getElementById('btn-speed-3').onclick = function() {
-state.speed = 3;
-document.getElementById('btn-speed-3').classList.add('active');
-document.getElementById('btn-speed-1').classList.remove('active');
+document.getElementById('btn-speed-3').onclick = function () {
+  state.speed = 3;
+  document.getElementById('btn-speed-3').classList.add('active');
+  document.getElementById('btn-speed-1').classList.remove('active');
 };
 document.getElementById('btn-regen').onclick = generateWorld;
 document.querySelectorAll('.lens-btn').forEach(btn => {
-btn.onclick = function() {
-document.querySelectorAll('.lens-btn').forEach(b => b.classList.remove('active'));
-this.classList.add('active');
-state.lens = this.dataset.lens;
-};
+  btn.onclick = function () {
+    document.querySelectorAll('.lens-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    state.lens = this.dataset.lens;
+  };
 });
+
 window.addEventListener('resize', () => {
-width = container.clientWidth;
-height = container.clientHeight;
-canvas.width = width;
-canvas.height = height;
+  width = container.clientWidth;
+  height = container.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
 });
+
 generateWorld();
 let lastTime = performance.now();
 function loop(now) {
-const dt = Math.min(0.1, (now - lastTime) / 1000);
-lastTime = now;
-simulationTick(dt);
-renderFrame();
-updateUI();
-requestAnimationFrame(loop);
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+  simulationTick(dt);
+  renderFrame();
+  updateUI();
+  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 </script>
