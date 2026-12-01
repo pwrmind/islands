@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Islands: DQN + Chronicler Simulation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Islands: DQN + Economy Chain Simulation</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.2/d3.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -12,16 +13,14 @@
     #canvas-container:active { cursor: grabbing; }
     svg, canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
     canvas { pointer-events: none; }
-    .island-group { cursor: pointer; }
-    .island-group:hover path { filter: brightness(1.18); }
 
     #sidebar {
-      width: 380px; background: #111b29; border-left: 1px solid #1e293b;
-      padding: 14px; display: flex; flex-direction: column; gap: 12px; z-index: 10;
+      width: 370px; background: #111b29; border-left: 1px solid #1e293b;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px; z-index: 10;
       overflow-y: auto;
     }
-    h1 { font-size: 18px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
-    .subtitle { font-size: 12px; color: #94a3b8; margin-top: -10px; }
+    h1 { font-size: 17px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
+    .subtitle { font-size: 11px; color: #94a3b8; margin-top: -8px; }
 
     .controls { display: flex; gap: 6px; flex-wrap: wrap; }
     button {
@@ -33,38 +32,35 @@
     button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
     .card {
-      background: #162233; border: 1px solid #1e293b; border-radius: 8px; padding: 10px 12px;
+      background: #162233; border: 1px solid #1e293b; border-radius: 8px; padding: 11px;
     }
-    .card-title { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .card-title { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; }
 
-    .stat-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; align-items: center; }
+    .stat-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
     .stat-val { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-    .bar-bg { width: 100%; height: 4px; background: #0f172a; border-radius: 2px; overflow: hidden; margin-bottom: 6px; }
-    .bar-fill { height: 100%; transition: width 0.3s; }
+    .bar-bg { width: 100%; height: 5px; background: #0f172a; border-radius: 3px; overflow: hidden; margin-bottom: 7px; }
+    .bar-fill { height: 100%; transition: width 0.2s; }
+
+    .q-row { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 4px; }
+    .q-label { width: 95px; color: #cbd5e1; white-space: nowrap; }
+    .q-bar-wrap { flex: 1; height: 8px; background: #0f172a; border-radius: 4px; overflow: hidden; }
+    .q-bar { height: 100%; width: 8%; transition: width 0.15s, background-color 0.15s; }
+    .q-val { width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: #94a3b8; }
+
+    .slider-row { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 4px; }
+    .slider-row label { width: 110px; color: #94a3b8; }
+    .slider-row input { flex: 1; accent-color: #38bdf8; }
 
     .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 3px; color: #cbd5e1; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
 
     #log {
-      font-size: 10.5px; color: #94a3b8; max-height: 120px; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 3px;
+      font-size: 11px; color: #94a3b8; max-height: 110px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
     }
-    .log-entry { border-left: 2px solid #38bdf8; padding-left: 6px; line-height: 1.35; }
-    .hint { font-size: 10.5px; color: #64748b; line-height: 1.45; }
-
-    .status-badge {
-      display: inline-block; padding: 2px 8px; border-radius: 10px;
-      font-size: 10.5px; font-weight: 600;
-    }
-
-    #sparkline { width: 100%; height: 56px; background: #0f172a; border-radius: 4px; margin-bottom: 4px; }
-
-    input[type=range] { -webkit-appearance: none; height: 4px; background: #0f172a; border-radius: 2px; outline: none; }
-    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: #38bdf8; border-radius: 50%; cursor: pointer; }
-
-    .q-bar { height: 6px; background: #0f172a; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
-    .q-fill { height: 100%; }
+    .log-entry { border-left: 2px solid #38bdf8; padding-left: 6px; line-height: 1.3; }
+    .badge { padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: bold; background: #0f172a; color: #38bdf8; }
   </style>
 </head>
 <body>
@@ -76,8 +72,8 @@
 
 <div id="sidebar">
   <div>
-    <h1>ISLANDS // DQN EDITION</h1>
-    <div class="subtitle">Мультиагентная симуляция с обучающимся ИИ</div>
+    <h1>ISLANDS // ECON + DQN</h1>
+    <div class="subtitle">Производственные цепочки и адаптивный ИИ</div>
   </div>
 
   <div class="controls">
@@ -89,435 +85,313 @@
 
   <div class="controls">
     <button class="lens-btn active" data-lens="biome">Биомы</button>
-    <button class="lens-btn" data-lens="tech">Наука</button>
     <button class="lens-btn" data-lens="food">Еда</button>
+    <button class="lens-btn" data-lens="goods">Товары</button>
+    <button class="lens-btn" data-lens="tech">Наука</button>
   </div>
 
   <div class="card">
-    <div class="card-title">Глобальная статистика (Год: <span id="year-val">1</span>)</div>
-    <div class="stat-row"><span>Заселено:</span><span class="stat-val" id="stat-islands">0</span></div>
-    <div class="stat-row"><span>Население:</span><span class="stat-val" id="stat-pop">0</span></div>
-    <div class="stat-row"><span>Маршрутов:</span><span class="stat-val" id="stat-routes">0</span></div>
-    <div class="stat-row"><span>Решений ИИ (всего):</span><span class="stat-val" id="stat-decisions">0</span></div>
+    <div class="card-title"><span>Глобальная статистика</span><span>Год: <b id="year-val" style="color:#e2e8f0">1</b></span></div>
+    <div class="stat-row"><span>Заселено островов:</span><span class="stat-val" id="stat-islands">0</span></div>
+    <div class="stat-row"><span>Население мира:</span><span class="stat-val" id="stat-pop">0</span></div>
+    <div class="stat-row"><span>Активных торговых путей:</span><span class="stat-val" id="stat-routes">0</span></div>
+    <div class="stat-row"><span>Решений DQN:</span><span class="stat-val" id="stat-decisions">0</span></div>
   </div>
 
   <div class="card" id="inspector">
-    <div class="card-title">Инспектор: <span id="insp-name" style="color:#38bdf8">Кликните на остров</span></div>
+    <div class="card-title">
+      <span>Остров: <b id="insp-name" style="color:#38bdf8">—</b></span>
+      <span class="badge" id="insp-strategy">—</span>
+    </div>
     <div id="insp-content" style="display:none;">
-      <div class="stat-row" style="margin-bottom:6px;">
-        <span>Статус:</span>
-        <span id="insp-status" class="status-badge" style="background:#334155;color:#e2e8f0;">—</span>
-      </div>
-      <div class="stat-row" style="margin-bottom:6px;">
-        <span>Строй (идеология):</span>
-        <span class="stat-val" id="insp-ideology" style="color:#a78bfa;">—</span>
+      <div class="stat-row"><span>Специализация:</span><span class="stat-val" id="insp-role" style="color:#a78bfa">—</span></div>
+      <div class="stat-row"><span>Население / Емкость (K):</span><span class="stat-val" id="insp-pop">0</span></div>
+      <div class="stat-row"><span>Наука (Tech):</span><span class="stat-val" id="insp-tech">0</span></div>
+
+      <div style="margin-top:6px;">
+        <div class="stat-row"><span>🌾 Еда (цена: <span id="price-food">0</span>):</span><span class="stat-val" id="insp-food">0</span></div>
+        <div class="bar-bg"><div id="bar-food" class="bar-fill" style="background:#22c55e; width:0%"></div></div>
+
+        <div class="stat-row"><span>🪵 Сырье / Руда (цена: <span id="price-mat">0</span>):</span><span class="stat-val" id="insp-mat">0</span></div>
+        <div class="bar-bg"><div id="bar-mat" class="bar-fill" style="background:#a855f7; width:0%"></div></div>
+
+        <div class="stat-row"><span>⚙️ Товары (множитель x<span id="goods-mult">1.0</span>):</span><span class="stat-val" id="insp-goods">0</span></div>
+        <div class="bar-bg"><div id="bar-goods" class="bar-fill" style="background:#f59e0b; width:0%"></div></div>
       </div>
 
-      <svg id="sparkline" viewBox="0 0 300 56" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="card-title" style="margin-top:6px;">Профессии</div>
+      <div class="stat-row"><span>🌾 Фермеры / ⛏️ Добытчики:</span><span class="stat-val" id="prof-primary">0 / 0</span></div>
+      <div class="stat-row"><span>⚙️ Ремесленники / 💡 Ученые:</span><span class="stat-val" id="prof-sec">0 / 0</span></div>
+      <div class="stat-row"><span>⛵ Торговцы / 🧭 Исслед.:</span><span class="stat-val" id="prof-tert">0 / 0</span></div>
 
-      <div class="stat-row"><span>Население:</span><span class="stat-val" id="insp-pop">0</span></div>
-      <div class="stat-row"><span>Наука:</span><span class="stat-val" id="insp-tech">0</span></div>
-      <div class="bar-bg"><div id="bar-tech" class="bar-fill" style="background:#38bdf8; width:0%"></div></div>
-
-      <div class="stat-row"><span>Еда:</span><span class="stat-val" id="insp-food">0</span></div>
-      <div class="bar-bg"><div id="bar-food" class="bar-fill" style="background:#22c55e; width:0%"></div></div>
-
-      <div class="card-title" style="margin-top:8px;">Профессии</div>
-      <div class="stat-row"><span>🌾 Фермеры:</span><span class="stat-val" id="prof-farmers">0</span></div>
-      <div class="stat-row"><span>💡 Изобретатели:</span><span class="stat-val" id="prof-inventors">0</span></div>
-      <div class="stat-row"><span>⛵ Торговцы:</span><span class="stat-val" id="prof-merchants">0</span></div>
-      <div class="stat-row"><span>🧭 Исследователи:</span><span class="stat-val" id="prof-explorers">0</span></div>
-
-      <div class="card-title" style="margin-top:10px;">Мозг ИИ · Q-values</div>
-      <div class="stat-row" style="font-size:10px;color:#64748b;margin-bottom:2px;">
-        <span>Уверенность:</span><span id="q-confidence">—</span>
-      </div>
-      <div id="qvalues"></div>
-
-      <div class="card-title" style="margin-top:10px;">Награда (подстройка DQN)</div>
-      <div class="stat-row">
-        <span style="font-size:11px;">Рост:</span>
-        <input type="range" id="w-pop" min="0" max="3" step="0.1" value="1" style="width:130px;">
-        <span id="w-pop-val" style="font-size:11px;width:28px;text-align:right;">1.0</span>
-      </div>
-      <div class="stat-row">
-        <span style="font-size:11px;">Наука:</span>
-        <input type="range" id="w-tech" min="0" max="3" step="0.1" value="0.5" style="width:130px;">
-        <span id="w-tech-val" style="font-size:11px;width:28px;text-align:right;">0.5</span>
-      </div>
-      <div class="stat-row">
-        <span style="font-size:11px;">Штраф за голод:</span>
-        <input type="range" id="w-hunger" min="0" max="30" step="1" value="10" style="width:130px;">
-        <span id="w-hunger-val" style="font-size:11px;width:28px;text-align:right;">10</span>
-      </div>
-      <button id="btn-apply-reward" style="width:100%;margin-top:6px;">Применить ко всем</button>
+      <div class="card-title" style="margin-top:8px;">Мозг DQN · Q-values (Норм.)</div>
+      <div id="q-container"></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">Потоки и стратегии</div>
-    <div class="legend-item"><div class="dot" style="background:#f59e0b"></div>Торговля</div>
-    <div class="legend-item"><div class="dot" style="background:#38bdf8"></div>Знания</div>
-    <div class="legend-item"><div class="dot" style="background:#10b981"></div>Миграция</div>
-    <div class="legend-item" style="margin-top:5px;">🌾 Агро · 💡 Наука · 🚀 Экспансия · ⛵ Торговля · 🛡️ Изоляция</div>
+    <div class="card-title">Настройка наград (Пирамида Маслоу)</div>
+    <div class="slider-row"><label>Вес роста (N):</label><input type="range" id="w-pop" min="0.1" max="3" step="0.1" value="1.0"><span id="v-pop">1.0</span></div>
+    <div class="slider-row"><label>Вес науки (Tech):</label><input type="range" id="w-tech" min="0.1" max="3" step="0.1" value="0.8"><span id="v-tech">0.8</span></div>
+    <div class="slider-row"><label>Вес торговли:</label><input type="range" id="w-trade" min="0.1" max="3" step="0.1" value="1.2"><span id="v-trade">1.2</span></div>
   </div>
 
   <div class="card">
-    <div class="card-title">Хроника летописца</div>
-    <div id="log"></div>
+    <div class="card-title">Потоки ресурсов и знаний</div>
+    <div class="legend-item"><div class="dot" style="background:#22c55e"></div>Еда (Аграрный экспорт)</div>
+    <div class="legend-item"><div class="dot" style="background:#a855f7"></div>Сырье / Руда (Промышленный экспорт)</div>
+    <div class="legend-item"><div class="dot" style="background:#f59e0b"></div>Товары / Инструменты (Высокая маржа)</div>
+    <div class="legend-item"><div class="dot" style="background:#38bdf8"></div>Диффузия знаний / Колонизация</div>
   </div>
 
-  <div class="hint">
-    💡 <b>Наведение на остров:</b> подсветка его маршрутов.<br>
-    💡 <b>Награда:</b> меняйте веса — DQN переучивается на лету (переобучение занимает ~5–10 игровых лет).
+  <div class="card">
+    <div class="card-title">Хроника архипелага</div>
+    <div id="log"></div>
   </div>
 </div>
 
 <script>
-/* ============================================================
-   1. НЕЙРОСЕТЕВЫЕ ПРИМИТИВЫ И DQN
-   ============================================================ */
+'use strict';
 
-class DQN {
-  constructor(stateSize, actionSize, hiddenSize = 32, lr = 0.0015) {
-    this.stateSize = stateSize;
-    this.actionSize = actionSize;
-    this.hiddenSize = hiddenSize;
-    this.lr = lr;
-    this.gamma = 0.95;
-    this.buffer = [];
-    this.bufferMax = 3000;
-    this.batchSize = 16;
-    this.trainEvery = 3;
-    this.trainCounter = 0;
-    this.storeCount = 0;
+/* =====================================================================
+   ISLANDS // ECON + DQN — отрефакторенная версия
+   Структура:
+     1. Конфигурация и действия
+     2. Утилиты: DOM-кэш, ГПСЧ, математика
+     3. Нейросеть DQN
+     4. Состояние мира и SVG-слои
+     5. Генерация мира
+     6. Экономика острова (ёмкость, цены, профессии, награда)
+     7. Шаг симуляции (производство, рост, наука, экспансия, торговля)
+     8. Отрисовка (SVG + Canvas)
+     9. Интерфейс (инспектор, обработчики)
+    10. Главный цикл
+   ===================================================================== */
 
-    this.W1 = this._initMatrix(hiddenSize, stateSize);
-    this.b1 = new Float32Array(hiddenSize);
-    this.W2 = this._initMatrix(actionSize, hiddenSize);
-    this.b2 = new Float32Array(actionSize);
+/* ------------------------- 1. Конфигурация ------------------------- */
 
-    this.W1t = this._cloneMatrix(this.W1);
-    this.b1t = new Float32Array(this.b1);
-    this.W2t = this._cloneMatrix(this.W2);
-    this.b2t = new Float32Array(this.b2);
+const CONFIG = {
+  world: {
+    islandCount: 11,
+    initialInhabited: 7,
+    minIslandGap: 165,
+    voronoiPoints: 1300,
+    marginX: 110,
+    marginY: 90,
+    radiusMin: 42,
+    radiusSpread: 32
+  },
+  dqn: {
+    inputSize: 7,
+    hiddenSize: 14,
+    learningRate: 0.04,
+    gamma: 0.85,
+    epsilonStart: 0.25,
+    epsilonMin: 0.06,
+    epsilonDecay: 0.998,
+    errorClip: 5,
+    temperamentSpread: 0.3,
+    decisionInterval: 1.5, // игровых лет между решениями
+    streakLimit: 8         // после стольких одинаковых решений подряд — штраф
+  },
+  economy: {
+    storageBase: 300,
+    storagePerPop: 1.8,
+    storagePerTech: 15,
+    foodConsumptionPerPop: 0.22,
+    foodPerFarmer: 1.45,
+    materialsPerMiner: 1.15,
+    goodsPerArtisan: 0.35,
+    materialsPerGood: 1.2,
+    goodsWear: 0.04,
+    growthRate: 0.028,
+    shrinkRate: 0.035,
+    sciencePerScientist: 0.075,
+    minPopulation: 10,
+    starvingThreshold: 15
+  },
+  expansion: {
+    techThreshold: 15,
+    materialsThreshold: 20,
+    materialsCost: 15,
+    rangeBase: 160,
+    rangePerTech: 3.2,
+    colonyMinPop: 65,
+    colonyMinFood: 80,
+    colonists: 25,
+    colonyStartPop: 28,
+    colonyFoodCost: 40
+  },
+  trade: {
+    chanceBase: 0.02,
+    chancePerMerchant: 0.12,
+    lots: { food: 25, mat: 22, goods: 12 },
+    minStock: { food: 70, mat: 60, goods: 25 },
+    priceRatio: { food: 1.35, mat: 1.35, goods: 1.3 },
+    profitFactor: { food: 5, mat: 5, goods: 8 },
+    techDiffusionGap: 12,
+    techDiffusionChance: 0.25,
+    routesMax: 120,
+    routeStaleYears: 40,
+    routeActiveYears: 12,
+    packetsMax: 450
+  },
+  ui: {
+    updateInterval: 0.12, // секунд между обновлениями панели
+    logLimit: 25
+  }
+};
+
+const ACTIONS = [
+  { id: 0, name: '🌾 Агро', icon: '🌾', desc: 'Аграрный полис' },
+  { id: 1, name: '⛏️ Индустрия', icon: '⚙️', desc: 'Промышленный узел' },
+  { id: 2, name: '💡 Наука', icon: '💡', desc: 'Академический центр' },
+  { id: 3, name: '⛵ Торговля', icon: '⛵', desc: 'Торговая республика' },
+  { id: 4, name: '🚀 Экспансия', icon: '🧭', desc: 'Морская держава' }
+];
+
+const BIOME_COLORS = { mountain: '#475569', forest: '#15803d', plain: '#4d7c0f' };
+const PACKET_COLORS = { food: '#22c55e', mat: '#a855f7', goods: '#f59e0b', tech: '#38bdf8' };
+const NAMES = ['Аура', 'Веста', 'Кронос', 'Тарсис', 'Нексус', 'Оазис', 'Мираж', 'Элизиум', 'Борей', 'Зефир', 'Гелиос', 'Атлас'];
+
+/* --------------------------- 2. Утилиты ---------------------------- */
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const routeIdOf = (a, b) => [a.id, b.id].sort().join('-');
+
+// Детерминированный ГПСЧ (mulberry32): мир воспроизводим по сиду
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ГПСЧ активной генерации/симуляции (восстанавливается при «Новом мире»)
+let rand = Math.random;
+
+// Детерминированный псошум для ячеек (вместо багованного (px+py)%2)
+function cellNoise(x, y) {
+  return Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1;
+}
+
+// Кэш DOM-элементов: ищем один раз, а не каждый кадр
+const dom = {
+  container: $('canvas-container'),
+  canvas: $('traffic-canvas'),
+  svg: null,
+  year: $('year-val'),
+  statIslands: $('stat-islands'),
+  statPop: $('stat-pop'),
+  statRoutes: $('stat-routes'),
+  statDecisions: $('stat-decisions'),
+  inspName: $('insp-name'),
+  inspStrategy: $('insp-strategy'),
+  inspContent: $('insp-content'),
+  inspRole: $('insp-role'),
+  inspPop: $('insp-pop'),
+  inspTech: $('insp-tech'),
+  inspFood: $('insp-food'),
+  priceFood: $('price-food'),
+  barFood: $('bar-food'),
+  inspMat: $('insp-mat'),
+  priceMat: $('price-mat'),
+  barMat: $('bar-mat'),
+  inspGoods: $('insp-goods'),
+  goodsMult: $('goods-mult'),
+  barGoods: $('bar-goods'),
+  profPrimary: $('prof-primary'),
+  profSec: $('prof-sec'),
+  profTert: $('prof-tert'),
+  qContainer: $('q-container'),
+  log: $('log')
+};
+
+/* --------------------------- 3. Нейросеть -------------------------- */
+
+/**
+ * Компактный DQN: полносвязная сеть 7 -> 14 -> |ACTIONS|.
+ * Каждый остров получает свой характер (смещение Q-values при старте).
+ */
+class IslandDQN {
+  constructor(temperament) {
+    const c = CONFIG.dqn;
+    this.inputSize = c.inputSize;
+    this.hiddenSize = c.hiddenSize;
+    this.outputSize = ACTIONS.length;
+    this.lr = c.learningRate;
+    this.gamma = c.gamma;
+    this.epsilon = c.epsilonStart;
+    this.actionStreak = 0;
+    this.lastAction = 0;
+
+    this.w1 = Array.from({ length: this.hiddenSize }, () =>
+      Array.from({ length: this.inputSize }, () => (rand() - 0.5) * 0.4)
+    );
+    this.b1 = new Array(this.hiddenSize).fill(0);
+    this.w2 = Array.from({ length: this.outputSize }, () =>
+      Array.from({ length: this.hiddenSize }, () => (rand() - 0.5) * 0.4)
+    );
+    this.b2 = temperament.slice(); // стартовое смещение по характеру острова
+    this.lastQ = new Array(this.outputSize).fill(0);
   }
 
-  _initMatrix(rows, cols) {
-    const scale = Math.sqrt(2 / cols);
-    const M = [];
-    for (let i = 0; i < rows; i++) {
-      const row = new Float32Array(cols);
-      for (let j = 0; j < cols; j++) row[j] = (Math.random() - 0.5) * 2 * scale;
-      M.push(row);
-    }
-    return M;
-  }
-
-  _cloneMatrix(M) { return M.map(r => new Float32Array(r)); }
-
-  forward(s, useTarget = false) {
-    const W1 = useTarget ? this.W1t : this.W1;
-    const b1 = useTarget ? this.b1t : this.b1;
-    const W2 = useTarget ? this.W2t : this.W2;
-    const b2 = useTarget ? this.b2t : this.b2;
-
-    const h = new Float32Array(this.hiddenSize);
-    for (let i = 0; i < this.hiddenSize; i++) {
-      let sum = b1[i];
-      const row = W1[i];
-      for (let j = 0; j < this.stateSize; j++) sum += row[j] * s[j];
-      h[i] = sum > 0 ? sum : 0;
-    }
-    const q = new Float32Array(this.actionSize);
-    for (let i = 0; i < this.actionSize; i++) {
-      let sum = b2[i];
-      const row = W2[i];
+  /** Прямой проход: возвращает активации скрытого слоя и Q-values */
+  predict(stateVec) {
+    const h = this.w1.map((row, i) => {
+      let sum = this.b1[i];
+      for (let j = 0; j < this.inputSize; j++) sum += row[j] * stateVec[j];
+      return Math.tanh(sum);
+    });
+    const q = this.w2.map((row, i) => {
+      let sum = this.b2[i];
       for (let j = 0; j < this.hiddenSize; j++) sum += row[j] * h[j];
-      q[i] = sum;
-    }
+      return sum;
+    });
     return { h, q };
   }
 
-  getQValues(s) { return Array.from(this.forward(s).q); }
-
-  chooseAction(s, epsilon) {
-    if (Math.random() < epsilon) return Math.floor(Math.random() * this.actionSize);
-    const { q } = this.forward(s);
-    let best = 0;
-    for (let i = 1; i < this.actionSize; i++) if (q[i] > q[best]) best = i;
-    return best;
+  /** eps-greedy выбор действия с затуханием исследования */
+  selectAction(stateVec) {
+    const { q } = this.predict(stateVec);
+    this.lastQ = q;
+    const action = rand() < this.epsilon
+      ? Math.floor(rand() * this.outputSize)
+      : q.indexOf(Math.max(...q));
+    this.epsilon = Math.max(CONFIG.dqn.epsilonMin, this.epsilon * CONFIG.dqn.epsilonDecay);
+    this.actionStreak = action === this.lastAction ? this.actionStreak + 1 : 0;
+    this.lastAction = action;
+    return action;
   }
 
-  store(s, a, r, s2, done) {
-    this.buffer.push({ s: Float32Array.from(s), a, r, s2: Float32Array.from(s2), done });
-    if (this.buffer.length > this.bufferMax) this.buffer.shift();
-    this.storeCount++;
-    if (this.storeCount % 60 === 0) this.syncTarget();
+  /** Один шаг обучения по TD-ошибке с клиппингом градиента */
+  train(stateVec, action, reward, nextStateVec) {
+    const { h, q } = this.predict(stateVec);
+    const { q: nextQ } = this.predict(nextStateVec);
+    const target = reward + this.gamma * Math.max(...nextQ);
+    const error = clamp(target - q[action], -CONFIG.dqn.errorClip, CONFIG.dqn.errorClip);
 
-    this.trainCounter++;
-    if (this.trainCounter >= this.trainEvery && this.buffer.length >= this.batchSize) {
-      this.trainCounter = 0;
-      this.train();
-    }
-  }
-
-  train() {
-    const gradW1 = this.W1.map(r => new Float32Array(r.length));
-    const gradb1 = new Float32Array(this.hiddenSize);
-    const gradW2 = this.W2.map(r => new Float32Array(r.length));
-    const gradb2 = new Float32Array(this.actionSize);
-
-    for (let n = 0; n < this.batchSize; n++) {
-      const sample = this.buffer[Math.floor(Math.random() * this.buffer.length)];
-      const { s, a, r, s2, done } = sample;
-
-      const { h, q } = this.forward(s);
-      const { q: qTarget } = this.forward(s2, true);
-      let maxQ2 = qTarget[0];
-      for (let i = 1; i < this.actionSize; i++) if (qTarget[i] > maxQ2) maxQ2 = qTarget[i];
-      const target = r + this.gamma * maxQ2 * (done ? 0 : 1);
-
-      const dOut = new Float32Array(this.actionSize);
-      dOut[a] = q[a] - target;
-
-      for (let i = 0; i < this.actionSize; i++) {
-        if (dOut[i] === 0) continue;
-        gradb2[i] += dOut[i];
-        const row2 = gradW2[i];
-        for (let j = 0; j < this.hiddenSize; j++) row2[j] += dOut[i] * h[j];
+    for (let j = 0; j < this.hiddenSize; j++) {
+      const gradH = error * this.w2[action][j] * (1 - h[j] * h[j]);
+      this.w2[action][j] += this.lr * error * h[j];
+      for (let k = 0; k < this.inputSize; k++) {
+        this.w1[j][k] += this.lr * gradH * stateVec[k];
       }
-
-      const dh = new Float32Array(this.hiddenSize);
-      for (let j = 0; j < this.hiddenSize; j++) {
-        let sum = 0;
-        for (let i = 0; i < this.actionSize; i++) sum += this.W2[i][j] * dOut[i];
-        dh[j] = h[j] > 0 ? sum : 0;
-      }
-
-      for (let j = 0; j < this.hiddenSize; j++) {
-        const dhj = dh[j];
-        if (dhj === 0) continue;
-        gradb1[j] += dhj;
-        const rowG = gradW1[j];
-        for (let k = 0; k < this.stateSize; k++) rowG[k] += dhj * s[k];
-      }
+      this.b1[j] += this.lr * gradH;
     }
-
-    const scale = this.lr / this.batchSize;
-    for (let i = 0; i < this.hiddenSize; i++) {
-      this.b1[i] -= scale * gradb1[i];
-      const row = this.W1[i], rowG = gradW1[i];
-      for (let j = 0; j < this.stateSize; j++) row[j] -= scale * rowG[j];
-    }
-    for (let i = 0; i < this.actionSize; i++) {
-      this.b2[i] -= scale * gradb2[i];
-      const row = this.W2[i], rowG = gradW2[i];
-      for (let j = 0; j < this.hiddenSize; j++) row[j] -= scale * rowG[j];
-    }
-  }
-
-  syncTarget() {
-    this.W1t = this._cloneMatrix(this.W1);
-    this.b1t = new Float32Array(this.b1);
-    this.W2t = this._cloneMatrix(this.W2);
-    this.b2t = new Float32Array(this.b2);
+    this.b2[action] += this.lr * error;
   }
 }
 
-/* ============================================================
-   2. ДЕЙСТВИЯ И ИХ ВЛИЯНИЕ НА ПРОФЕССИИ
-   ============================================================ */
+/* ---------------------- 4. Состояние и слои ------------------------ */
 
-const ACTIONS = [
-  { id: 'agriculture', label: 'Агро',     icon: '🌾', color: '#22c55e',
-    bias: { farmers: +0.30, inventors: -0.05, merchants: -0.05, explorers: -0.10 } },
-  { id: 'science',     label: 'Наука',    icon: '💡', color: '#38bdf8',
-    bias: { farmers: -0.15, inventors: +0.30, merchants: -0.05, explorers: 0.00 } },
-  { id: 'expansion',   label: 'Экспансия', icon: '🚀', color: '#f97316',
-    bias: { farmers: -0.05, inventors: -0.05, merchants: -0.10, explorers: +0.30 } },
-  { id: 'trade',       label: 'Торговля', icon: '⛵', color: '#f59e0b',
-    bias: { farmers: -0.05, inventors: -0.05, merchants: +0.35, explorers: 0.00 } },
-  { id: 'autarky',     label: 'Изоляция', icon: '🛡️', color: '#a78bfa',
-    bias: { farmers: +0.10, inventors: +0.05, merchants: -0.20, explorers: -0.10 } },
-];
-
-const ACTION_IDS = ACTIONS.map(a => a.id);
-
-/* ============================================================
-   3. ВЕКТОР СОСТОЯНИЯ И ФУНКЦИЯ НАГРАДЫ
-   ============================================================ */
-
-function buildState(isl) {
-  const total = state.islands.length;
-  const neighbors = [];
-  isl.discovered.forEach(id => { if (id !== isl.id) neighbors.push(state.islands[id]); });
-  const avgFood = neighbors.length ? neighbors.reduce((s, n) => s + n.food, 0) / neighbors.length : 0;
-  const maxTech = neighbors.length ? Math.max(...neighbors.map(n => n.tech)) : 0;
-  const hunger = (isl.inhabited && isl.food < isl.pop * 0.5) ? 1 : 0;
-
-  return new Float32Array([
-    Math.min(1, (isl.pop || 0) / 300),
-    Math.min(1, isl.food / 1000),
-    Math.min(1, isl.tech / 200),
-    isl.fertility || 0.5,
-    isl.discovered.size / total,
-    Math.min(1, avgFood / 600),
-    Math.min(1, maxTech / 200),
-    hunger,
-    Math.min(1, state.year / 500),
-    isl.inhabited ? 1 : 0,
-  ]);
-}
-
-function computeReward(isl, prevPop, prevTech) {
-  const dPop = prevPop > 1 ? (isl.pop - prevPop) / prevPop : 0;
-  const dTech = prevTech > 0.5 ? (isl.tech - prevTech) / prevTech : 0;
-  const hunger = (isl.food < isl.pop * 0.5) ? 1 : 0;
-  const w = isl.rewardWeights;
-  return w.pop * dPop * 50 + w.tech * dTech * 20 - w.hunger * hunger;
-}
-
-/* ============================================================
-   4. ЛЕТОПИСЕЦ (шаблонный LLM-слой с готовым хуком)
-   ============================================================ */
-
-// Хук для реального LLM: если настроен — будет использовать его.
-window.LLM_ENDPOINT = null; // например 'http://localhost:11434/api/generate'
-async function callRealLLM(prompt) {
-  if (!window.LLM_ENDPOINT) return null;
-  try {
-    const res = await fetch(window.LLM_ENDPOINT, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'llama3', prompt, stream: false })
-    });
-    const data = await res.json();
-    return data.response || null;
-  } catch { return null; }
-}
-
-const IDEOLOGIES = {
-  agriculture: ['Аграрное общество', 'Хлебная республика', 'Союз земледельцев', 'Аграрный синдикат'],
-  science:     ['Технократия', 'Академический полис', 'Философская республика', 'Союз изобретателей'],
-  expansion:   ['Колониальная держава', 'Империя мореходов', 'Экспансионистский союз', 'Союз первопроходцев'],
-  trade:       ['Торговая республика', 'Купеческий синдикат', 'Портовый союз', 'Гильдия торговцев'],
-  autarky:     ['Закрытое общество', 'Республика-крепость', 'Изоляционистский анклав', 'Союз отшельников'],
-};
-
-const Chronicler = {
-  lastEventYear: 0,
-  eventInterval: 18,
-
-  tick() {
-    this.updateIdeologies();
-    if (state.year - this.lastEventYear < this.eventInterval) return;
-    this.lastEventYear = state.year;
-
-    const inhabited = state.islands.filter(i => i.inhabited);
-    if (inhabited.length < 2) return;
-
-    const traders = inhabited.filter(i => i.currentAction === 3);
-    const expanders = inhabited.filter(i => i.currentAction === 2);
-    const scientists = inhabited.filter(i => i.currentAction === 1);
-
-    const r = Math.random();
-    if (traders.length >= 2 && r < 0.45) this.diplomacyEvent(traders);
-    else if (expanders.length >= 1 && r < 0.70) this.expansionEvent(expanders, inhabited);
-    else if (scientists.length >= 1 && r < 0.85) this.scienceEvent(scientists);
-    else this.chronicleEvent(inhabited);
-  },
-
-  updateIdeologies() {
-    state.islands.forEach(isl => {
-      if (!isl.inhabited) return;
-      isl.actionHistory.push(isl.currentAction);
-      if (isl.actionHistory.length > 30) isl.actionHistory.shift();
-
-      if (isl.actionHistory.length >= 20 && (state.year - (isl.lastIdeologyYear || 0) > 30)) {
-        const counts = [0, 0, 0, 0, 0];
-        isl.actionHistory.forEach(a => counts[a]++);
-        let dom = 0;
-        for (let i = 1; i < 5; i++) if (counts[i] > counts[dom]) dom = i;
-        const names = IDEOLOGIES[ACTION_IDS[dom]];
-        const newIdeology = names[Math.floor(Math.random() * names.length)];
-        if (isl.ideology !== newIdeology) {
-          isl.ideology = newIdeology;
-          isl.ideologyAction = dom;
-          isl.lastIdeologyYear = state.year;
-          addLog('📜 На острове <b>' + isl.name + '</b> установился строй: <b>' + newIdeology + '</b>.');
-        }
-      }
-    });
-  },
-
-  diplomacyEvent(traders) {
-    const sh = [...traders].sort(() => Math.random() - 0.5);
-    const a = sh[0], b = sh[1];
-    if (!a || !b || a === b) return;
-    const tpl = [
-      '<b>' + a.name + '</b> предлагает <b>' + b.name + '</b> технологический пакт: чертежи навигации в обмен на ежегодные поставки зерна.',
-      '<b>' + a.name + '</b> и <b>' + b.name + '</b> заключили торговый союз. Грузопоток между ними вырос втрое.',
-      'Купцы <b>' + a.name + '</b> проложили новый маршрут к <b>' + b.name + '</b>. Цены на рынках выровнялись.',
-      '<b>' + a.name + '</b> и <b>' + b.name + '</b> обменялись посольствами. Установлено свободное перемещение.',
-    ];
-    addLog(tpl[Math.floor(Math.random() * tpl.length)]);
-  },
-
-  expansionEvent(expanders, all) {
-    const e = expanders[Math.floor(Math.random() * expanders.length)];
-    const free = state.islands.filter(i => !i.inhabited);
-    if (free.length > 0) {
-      const target = free[Math.floor(Math.random() * free.length)];
-      const tpl = [
-        '<b>' + e.name + '</b> снаряжает экспедицию к берегам <b>' + target.name + '</b>.',
-        'Разведчики <b>' + e.name + '</b> заметили необитаемый остров <b>' + target.name + '</b> и готовят высадку.',
-        '<b>' + e.name + '</b> объявляет <b>' + target.name + '</b> своей сферой влияния.',
-      ];
-      addLog(tpl[Math.floor(Math.random() * tpl.length)]);
-    } else {
-      const other = all.filter(i => i.id !== e.id)[0];
-      if (other) addLog('⚔️ <b>' + e.name + '</b> претендует на морские пути <b>' + other.name + '</b>. Напряжённость растёт.');
-    }
-  },
-
-  scienceEvent(scientists) {
-    const s = scientists[Math.floor(Math.random() * scientists.length)];
-    const tpl = [
-      'Учёные <b>' + s.name + '</b> совершили прорыв в навигации: дальность плавания выросла.',
-      'В <b>' + s.name + '</b> открыта новая академия. Молодёжь со всего архипелага стремится туда.',
-      '<b>' + s.name + '</b> публикует трактат о природе океанских течений. Соседи перенимают знания.',
-      'Изобретатели <b>' + s.name + '</b> построили первый телескоп. Карта звёздного неба дополнена.',
-    ];
-    addLog(tpl[Math.floor(Math.random() * tpl.length)]);
-  },
-
-  chronicleEvent(inhabited) {
-    const isl = inhabited[Math.floor(Math.random() * inhabited.length)];
-    const tpl = [
-      'Хроники <b>' + isl.name + '</b> отмечают небывалый рост населения.',
-      'В <b>' + isl.name + '</b> прошли выборы нового совета старейшин.',
-      'На <b>' + isl.name + '</b> случился неурожай, но запасы позволили избежать голода.',
-      'Караван из <b>' + isl.name + '</b> отправился в дальнее плавание.',
-    ];
-    addLog(tpl[Math.floor(Math.random() * tpl.length)]);
-  }
-};
-
-/* ============================================================
-   5. ОСНОВНОЕ СОСТОЯНИЕ И D3
-   ============================================================ */
-
-const container = document.getElementById('canvas-container');
-const svg = d3.select('#map-svg');
-const canvas = document.getElementById('traffic-canvas');
-const ctx = canvas.getContext('2d');
-
-let width = container.clientWidth;
-let height = container.clientHeight;
-canvas.width = width;
-canvas.height = height;
-
-let state = {
+const state = {
   year: 1,
   paused: false,
   speed: 1,
@@ -526,14 +400,14 @@ let state = {
   islands: [],
   routes: [],
   packets: [],
-  selectedIslandId: null,
+  selectedIslandId: 0,
   hoveredIslandId: null,
-  totalDecisions: 0,
-  lastDecisionYear: 0,
+  decisionsCount: 0,
+  weights: { pop: 1.0, tech: 0.8, trade: 1.2 },
+  seed: 0
 };
 
-const NAMES = ["Аура", "Веста", "Кронос", "Тарсис", "Нексус", "Оазис", "Мираж", "Элизиум", "Борей", "Зефир", "Гелиос", "Атлас", "Нова", "Сигма"];
-
+const svg = d3.select('#map-svg');
 const gMain = svg.append('g');
 const gRoutes = gMain.append('g');
 const gIslands = gMain.append('g');
@@ -541,603 +415,692 @@ const gBadges = gMain.append('g');
 const gNodes = gMain.append('g').style('opacity', 0);
 
 const zoom = d3.zoom()
-  .scaleExtent([0.4, 4])
+  .scaleExtent([0.45, 3.5])
   .on('zoom', (event) => {
     state.zoomTransform = event.transform;
     gMain.attr('transform', event.transform);
+    // Семантический зум: при сильном приближении острова схлопываются в узлы
     const k = event.transform.k;
-    const graphOpacity = Math.max(0, Math.min(1, (0.95 - k) * 4));
+    const graphOpacity = clamp((0.9 - k) * 4, 0, 1);
     gNodes.style('opacity', graphOpacity);
     gIslands.style('opacity', 1 - graphOpacity * 0.7);
-    gBadges.style('opacity', 1 - graphOpacity * 0.9);
   });
 svg.call(zoom);
 
-function routeKey(a, b) { return [a, b].sort((x, y) => x - y).join('-'); }
+let width = dom.container.clientWidth;
+let height = dom.container.clientHeight;
+const ctx = dom.canvas.getContext('2d');
+
+// Масштабы для линз — создаются один раз, а не каждый кадр
+const SCALES = {
+  food: d3.scaleSequential(d3.interpolateYlGn).domain([0, 600]),
+  goods: d3.scaleSequential(d3.interpolateYlOrBr).domain([0, 250]),
+  tech: d3.scaleSequential(d3.interpolateBlues).domain([0, 120])
+};
+
+/* ------------------------- Хроника (лог) --------------------------- */
 
 function addLog(text) {
-  const log = document.getElementById('log');
   const div = document.createElement('div');
   div.className = 'log-entry';
-  div.innerHTML = '<b>Год ' + Math.floor(state.year) + ':</b> ' + text;
-  log.prepend(div);
-  if (log.children.length > 30) log.lastChild.remove();
+  div.textContent = 'Год ' + Math.floor(state.year) + ': ' + text;
+  dom.log.prepend(div);
+  if (dom.log.children.length > CONFIG.ui.logLimit) dom.log.lastChild.remove();
 }
 
-/* ============================================================
-   6. ГЕНЕРАЦИЯ МИРА (с инициализацией DQN)
-   ============================================================ */
+/* ----------------------- 5. Генерация мира ------------------------- */
+
+function resizeCanvas() {
+  width = dom.container.clientWidth;
+  height = dom.container.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  dom.canvas.width = width * dpr;
+  dom.canvas.height = height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function makeIsland(id, x, y) {
+  const inhabited = id < CONFIG.world.initialInhabited;
+  // Индивидуальный характер острова: стартовое смещение Q-values
+  const temperament = Array.from(
+    { length: ACTIONS.length },
+    () => (rand() - 0.5) * CONFIG.dqn.temperamentSpread
+  );
+  return {
+    id,
+    name: NAMES[id % NAMES.length],
+    x, y,
+    radius: CONFIG.world.radiusMin + rand() * CONFIG.world.radiusSpread,
+    inhabited,
+    pop: inhabited ? Math.floor(45 + rand() * 55) : 0,
+    food: inhabited ? 140 : 250,
+    materials: inhabited ? 80 : 180,
+    goods: inhabited ? 20 : 0,
+    tech: inhabited ? 5 + rand() * 12 : 0,
+    tradeProfit: 0,
+    discovered: new Set([id]),
+    cells: [],
+    arableLand: 1,
+    mineralLand: 1,
+    currentAction: 0,
+    dqn: new IslandDQN(temperament),
+    lastState: null,
+    prevSnap: null,
+    decisionTimer: rand() * 1.5
+  };
+}
 
 function generateWorld() {
+  rand = mulberry32((Math.random() * 1e9) >>> 0);
+  state.seed = Math.floor(rand() * 1e9);
   state.year = 1;
   state.islands = [];
   state.routes = [];
   state.packets = [];
-  state.selectedIslandId = null;
-  state.hoveredIslandId = null;
-  state.totalDecisions = 0;
-  state.lastDecisionYear = 0;
-  document.getElementById('log').innerHTML = '';
-  document.getElementById('insp-content').style.display = 'none';
-  document.getElementById('insp-name').textContent = 'Кликните на остров';
+  state.decisionsCount = 0;
+  state.selectedIslandId = 0;
+  dom.log.innerHTML = '';
 
-  const numIslands = 11;
+  // Раскладка центров островов без пересечений
   const centers = [];
-  for (let i = 0; i < numIslands; i++) {
+  for (let i = 0; i < CONFIG.world.islandCount; i++) {
     let cx, cy, tooClose, attempts = 0;
     do {
       tooClose = false;
-      cx = 120 + Math.random() * (width - 240);
-      cy = 100 + Math.random() * (height - 200);
-      for (let c of centers) if (Math.hypot(cx - c.x, cy - c.y) < 160) tooClose = true;
+      cx = CONFIG.world.marginX + rand() * (width - 2 * CONFIG.world.marginX);
+      cy = CONFIG.world.marginY + rand() * (height - 2 * CONFIG.world.marginY);
+      for (const c of centers) {
+        if (Math.hypot(cx - c.x, cy - c.y) < CONFIG.world.minIslandGap) tooClose = true;
+      }
       attempts++;
     } while (tooClose && attempts < 100);
-
-    centers.push({
-      id: i, name: NAMES[i % NAMES.length],
-      x: cx, y: cy,
-      radius: 45 + Math.random() * 35,
-      inhabited: i < 7,
-      fertility: 0.6 + Math.random() * 0.8,
-      pop: i < 7 ? Math.floor(40 + Math.random() * 60) : 0,
-      food: i < 7 ? 100 : 200,
-      tech: i < 7 ? Math.random() * 15 : 0,
-      discovered: new Set([i]),
-      cells: [],
-      history: [],
-      lastRecordedYear: 0,
-      colonizedYear: i < 7 ? 0 : null,
-    });
+    centers.push(makeIsland(i, cx, cy));
   }
 
-  const numPoints = 1200;
-  const points = Array.from({ length: numPoints }, () => [Math.random() * width, Math.random() * height]);
-  const delaunay = d3.Delaunay.from(points);
-  const voronoi = delaunay.voronoi([0, 0, width, height]);
+  // Полигоны Вороного: биомы определяют пашню и запасы руды
+  const points = Array.from({ length: CONFIG.world.voronoiPoints }, () => [rand() * width, rand() * height]);
+  const voronoi = d3.Delaunay.from(points).voronoi([0, 0, width, height]);
 
-  for (let i = 0; i < numPoints; i++) {
+  for (let i = 0; i < points.length; i++) {
     const poly = voronoi.cellPolygon(i);
     if (!poly) continue;
     const [px, py] = points[i];
-    for (let c of centers) {
-      const dist = Math.hypot(px - c.x, py - c.y);
-      const noise = Math.sin(px * 0.05) * 10 + Math.cos(py * 0.05) * 10;
-      if (dist + noise < c.radius) {
-        const biome = dist < c.radius * 0.45 ? 'mountain' : (c.fertility > 1.0 ? 'forest' : 'plain');
-        c.cells.push({ poly, biome });
-        break;
-      }
+    for (const c of centers) {
+      const d = Math.hypot(px - c.x, py - c.y);
+      const noise = Math.sin(px * 0.05) * 9 + Math.cos(py * 0.05) * 9;
+      if (d + noise >= c.radius) continue;
+
+      // Горные острова богаты рудой, равнинные и лесные — едой
+      const isMineralIsland = c.id % 3 === 1;
+      let biome = 'plain';
+      if (d < c.radius * (isMineralIsland ? 0.65 : 0.35)) biome = 'mountain';
+      else if (cellNoise(px, py) > 0.8) biome = 'forest';
+
+      c.cells.push({ poly, biome });
+      if (biome === 'mountain') c.mineralLand += 1.4;
+      else if (biome === 'forest') { c.arableLand += 0.9; c.mineralLand += 0.7; }
+      else c.arableLand += 1.3;
+      break;
     }
   }
 
-  // Инициализация DQN для каждого острова
-  centers.forEach(isl => {
-    isl.dqn = new DQN(10, ACTIONS.length);
-    isl.currentAction = 0;
-    isl.profBias = ACTIONS[0].bias;
-    isl.qValues = [0, 0, 0, 0, 0];
-    isl.ideology = null;
-    isl.ideologyAction = null;
-    isl.lastIdeologyYear = 0;
-    isl.actionHistory = [];
-    isl.rewardWeights = { pop: 1, tech: 0.5, hunger: 10 };
-    isl.lastState = null;
-    isl.lastAction = null;
-    isl.lastPop = isl.pop;
-    isl.lastTech = isl.tech;
-  });
-
   state.islands = centers;
-  addLog('Архипелаг сформирован. DQN-агенты инициализированы, обучение начинается.');
+  addLog('Архипелаг создан (seed ' + state.seed + '). Острова различаются площадью пашни и запасами руды.');
   renderStaticMap();
-  state.selectedIslandId = 0;
 }
 
-function getBiomeColor(biome) {
-  if (biome === 'mountain') return '#475569';
-  if (biome === 'forest') return '#15803d';
-  return '#4d7c0f';
+/* ------------------- 6. Экономика острова -------------------------- */
+
+// Ёмкость среды: площадь острова + технологический бонус
+function getCarryingCapacity(isl) {
+  return Math.round(Math.max(5, isl.cells.length) * 18 * (1 + Math.log1p(isl.tech) * 0.55));
 }
 
-function renderStaticMap() {
-  gIslands.selectAll('*').remove();
-  gNodes.selectAll('*').remove();
-  gBadges.selectAll('*').remove();
-  gRoutes.selectAll('*').remove();
-
-  state.islands.forEach(isl => {
-    const group = gIslands.append('g')
-      .attr('class', 'island-group')
-      .on('click', () => { state.selectedIslandId = isl.id; updateUI(); })
-      .on('mouseenter', () => { state.hoveredIslandId = isl.id; })
-      .on('mouseleave', () => { state.hoveredIslandId = null; });
-
-    group.selectAll('path')
-      .data(isl.cells).enter().append('path')
-      .attr('d', d => 'M' + d.poly.join('L') + 'Z')
-      .attr('fill', d => getBiomeColor(d.biome))
-      .attr('stroke', '#0f172a').attr('stroke-width', 0.8);
-
-    group.append('text')
-      .attr('class', 'island-name')
-      .attr('x', isl.x).attr('y', isl.y + isl.radius + 14)
-      .attr('text-anchor', 'middle')
-      .attr('fill', '#cbd5e1')
-      .attr('font-size', '11px').attr('font-weight', '600')
-      .text(isl.name);
-  });
-
-  const nodes = gNodes.selectAll('.node').data(state.islands, d => d.id);
-  const nodeEnter = nodes.enter().append('g')
-    .attr('class', 'node')
-    .attr('transform', d => 'translate(' + d.x + ',' + d.y + ')')
-    .on('click', (e, d) => { state.selectedIslandId = d.id; updateUI(); })
-    .on('mouseenter', (e, d) => { state.hoveredIslandId = d.id; })
-    .on('mouseleave', () => { state.hoveredIslandId = null; });
-  nodeEnter.append('circle').attr('class', 'node-circle')
-    .attr('fill', '#1e293b').attr('stroke', '#38bdf8').attr('stroke-width', 2.5);
-  nodeEnter.append('text')
-    .attr('y', 4).attr('text-anchor', 'middle')
-    .attr('fill', '#fff').attr('font-size', '10px').attr('font-weight', 'bold')
-    .text(d => d.name.slice(0, 3).toUpperCase());
-
-  // Бейджи: статус (слева) и действие (справа)
-  const badges = gBadges.selectAll('.badge-group').data(state.islands, d => d.id);
-  const bg = badges.enter().append('g').attr('class', 'badge-group');
-  bg.append('text').attr('class', 'badge-status')
-    .attr('text-anchor', 'middle').attr('font-size', '16');
-  bg.append('text').attr('class', 'badge-action')
-    .attr('text-anchor', 'middle').attr('font-size', '14');
+// Динамическая вместимость складов
+function getMaxStorage(isl) {
+  const e = CONFIG.economy;
+  return Math.round(e.storageBase + isl.pop * e.storagePerPop + isl.tech * e.storagePerTech);
 }
 
-/* ============================================================
-   7. ПРОФЕССИИ (с учётом смещения от DQN)
-   ============================================================ */
-
-function getProfessions(isl) {
-  if (!isl.inhabited || isl.pop <= 0) return { farmers: 0, inventors: 0, merchants: 0, explorers: 0 };
-
-  const foodRatio = Math.min(1, isl.food / (isl.pop * 1.5));
-  const bias = isl.profBias || { farmers: 0, inventors: 0, merchants: 0, explorers: 0 };
-
-  let farmers = 0.65 - foodRatio * 0.35 + bias.farmers;
-  let explorers = (isl.tech > 20 ? 0.15 : 0.05) + bias.explorers;
-  let merchants = (isl.discovered.size > 1 ? 0.20 : 0.05) + bias.merchants;
-  let inventors = Math.max(0.05, 1 - farmers - explorers - merchants + bias.inventors);
-
-  farmers = Math.max(0.05, Math.min(0.85, farmers));
-  explorers = Math.max(0.02, Math.min(0.40, explorers));
-  merchants = Math.max(0.02, Math.min(0.40, merchants));
-  inventors = Math.max(0.02, Math.min(0.60, inventors));
-
-  const total = farmers + inventors + merchants + explorers;
+// Локальная цена ресурса: спрос / запас
+function getResourcePrices(isl) {
+  const pop = Math.max(10, isl.pop);
   return {
-    farmers: Math.round(isl.pop * farmers / total),
-    inventors: Math.round(isl.pop * inventors / total),
-    merchants: Math.round(isl.pop * merchants / total),
-    explorers: Math.round(isl.pop * explorers / total),
+    food: (pop * 0.8) / (isl.food + 15),
+    mat: (pop * 0.5 + isl.tech * 2) / (isl.materials + 15),
+    goods: (pop * 0.6) / (isl.goods + 10)
   };
 }
 
-function getStatus(isl) {
-  if (!isl.inhabited) return { icon: '', color: '#475569', label: 'Необитаем', badgeBg: '#334155' };
-  if (isl.pop < 15) return { icon: '💀', color: '#ef4444', label: 'Вымирающая колония', badgeBg: '#7f1d1d' };
-  if (isl.food < isl.pop * 0.5) return { icon: '⚠️', color: '#ef4444', label: 'Голод', badgeBg: '#7f1d1d' };
-  const inh = state.islands.filter(i => i.inhabited);
-  const maxTech = inh.length ? Math.max(...inh.map(i => i.tech)) : 0;
-  if (isl.tech > maxTech * 0.85 && isl.tech > 50) return { icon: '💡', color: '#38bdf8', label: 'Научный хаб', badgeBg: '#075985' };
-  if (isl.food > isl.pop * 3 && isl.fertility > 1.1) return { icon: '🌾', color: '#22c55e', label: 'Аграрный донор', badgeBg: '#14532d' };
-  if (isl.colonizedYear !== null && state.year - isl.colonizedYear < 40) return { icon: '🌱', color: '#10b981', label: 'Молодая колония', badgeBg: '#064e3b' };
-  return { icon: '', color: '', label: 'Развивающийся', badgeBg: '#334155' };
+// Инструменты усиливают производительность труда
+function getGoodsMultiplier(isl) {
+  return 1 + Math.log1p(isl.goods / Math.max(10, isl.pop * 0.2)) * 0.75;
 }
 
-/* ============================================================
-   8. DQN-ШАГ (раз в игровой год)
-   ============================================================ */
+// Распределение профессий в зависимости от решения DQN
+const PROFESSION_BASE = { farmers: 0.30, miners: 0.18, artisans: 0.15, scientists: 0.17, merchants: 0.10, explorers: 0.10 };
+const PROFESSION_SHIFT = [
+  { farmers: +0.28, scientists: -0.08, explorers: -0.06, artisans: -0.06 }, // Агро
+  { miners: +0.16, artisans: +0.18, farmers: -0.08, explorers: -0.06 },     // Индустрия
+  { scientists: +0.25, farmers: -0.06, merchants: -0.05, explorers: -0.05 },// Наука
+  { merchants: +0.22, artisans: +0.06, explorers: -0.06, scientists: -0.06 },// Торговля
+  { explorers: +0.24, miners: +0.06, scientists: -0.08, artisans: -0.06 }   // Экспансия
+];
 
-function dqnStep() {
-  state.islands.forEach(isl => {
-    if (!isl.inhabited || !isl.dqn) return;
+function getProfessions(isl) {
+  const zero = { farmers: 0, miners: 0, artisans: 0, scientists: 0, merchants: 0, explorers: 0 };
+  if (!isl.inhabited || isl.pop <= 0) return zero;
 
-    // Награда за предыдущее действие
-    if (isl.lastAction !== null && isl.lastState) {
-      const reward = computeReward(isl, isl.lastPop, isl.lastTech);
-      const newState = buildState(isl);
-      const done = isl.pop < 1;
-      isl.dqn.store(isl.lastState, isl.lastAction, reward, newState, done);
+  const w = { ...PROFESSION_BASE };
+  const shift = PROFESSION_SHIFT[isl.currentAction] || {};
+  for (const key in shift) w[key] += shift[key];
+
+  // Нормализация долей с минимумом 3% на профессию
+  const floor = 0.03;
+  const sum = Object.values(w).reduce((acc, v) => acc + Math.max(floor, v), 0);
+  const result = {};
+  for (const key in w) result[key] = Math.round(isl.pop * Math.max(floor, w[key]) / sum);
+  return result;
+}
+
+// Нормализованный вектор состояния [0, 1] для DQN
+function getNormalizedState(isl) {
+  const foodNeed = Math.max(10, isl.pop * 0.6);
+
+  let avgNeighborTech = isl.tech;
+  let maxNeighborFoodPrice = 0;
+  let count = 0;
+  isl.discovered.forEach(id => {
+    if (id === isl.id) return;
+    const other = state.islands[id];
+    if (other && other.inhabited) {
+      avgNeighborTech += other.tech;
+      maxNeighborFoodPrice = Math.max(maxNeighborFoodPrice, getResourcePrices(other).food);
+      count++;
     }
+  });
+  if (count > 0) avgNeighborTech /= (count + 1);
 
-    // Новое решение ε-greedy
-    const s = buildState(isl);
-    const eps = Math.max(0.05, 0.5 - state.year / 2000);
-    const action = isl.dqn.chooseAction(s, eps);
+  return [
+    Math.min(1, isl.food / (foodNeed * 3)),                                       // продбезопасность
+    Math.min(1, isl.pop / Math.max(1, getCarryingCapacity(isl))),                 // плотность N/K
+    Math.min(1, isl.materials / Math.max(1, getMaxStorage(isl))),                 // запас сырья
+    Math.min(1, isl.goods / (isl.pop * 0.8 + 20)),                                // обеспеченность товарами
+    1 / (1 + Math.exp(-(isl.tech - avgNeighborTech) * 0.1)),                      // техлидерство
+    Math.min(1, maxNeighborFoodPrice / 3),                                        // торговый спрос соседей
+    (state.islands.length - isl.discovered.size) / state.islands.length           // потенциал открытий
+  ];
+}
 
-    isl.lastState = s;
-    isl.lastAction = action;
-    isl.lastPop = isl.pop;
-    isl.lastTech = isl.tech;
-    isl.currentAction = action;
-    isl.profBias = ACTIONS[action].bias;
-    isl.qValues = isl.dqn.getQValues(s);
-    state.totalDecisions++;
+// Награда DQN по пирамиде Маслоу
+function computeReward(isl, prevSnap) {
+  const w = state.weights;
+  const foodRatio = isl.food / Math.max(10, isl.pop * 0.5);
+
+  // Уровень 1 (выживание): квадратичный штраф при голоде
+  let survivalPenalty = 0;
+  let maslowMultiplier = 1.0;
+  if (foodRatio < 0.4) {
+    survivalPenalty = -18 * Math.pow(0.4 - foodRatio, 2) * 10;
+    maslowMultiplier = 0.05; // голодный остров не получает награды за науку/экспансию
+  }
+
+  // Уровень 2 (рост и экономика)
+  const dPop = (isl.pop - prevSnap.pop) / Math.max(10, prevSnap.pop);
+  const dGoods = (isl.goods - prevSnap.goods) / 50;
+  const popReward = dPop * 25 * w.pop;
+
+  // Уровень 3 (наука и торговое влияние)
+  const dTech = (isl.tech - prevSnap.tech) * 0.4 * w.tech * maslowMultiplier;
+  const tradeReward = (isl.tradeProfit - prevSnap.tradeProfit) * 0.8 * w.trade;
+
+  // Штраф за застой: одна и та же стратегия слишком долго
+  const streak = isl.dqn.actionStreak > CONFIG.dqn.streakLimit
+    ? -0.3 * (isl.dqn.actionStreak - CONFIG.dqn.streakLimit)
+    : 0;
+
+  return survivalPenalty + popReward + dGoods + dTech + tradeReward + streak;
+}
+
+/* ------------------------ 7. Шаг симуляции ------------------------- */
+
+function updateStrategy(isl, currentState) {
+  const c = CONFIG.dqn;
+  if (isl.lastState && isl.prevSnap) {
+    const reward = computeReward(isl, isl.prevSnap);
+    isl.dqn.train(isl.lastState, isl.currentAction, reward, currentState);
+  }
+  isl.currentAction = isl.dqn.selectAction(currentState);
+  isl.lastState = currentState;
+  isl.prevSnap = { pop: isl.pop, tech: isl.tech, goods: isl.goods, tradeProfit: isl.tradeProfit };
+  state.decisionsCount++;
+}
+
+function produce(isl, profs, step) {
+  const e = CONFIG.economy;
+  const maxStore = getMaxStorage(isl);
+  const mult = getGoodsMultiplier(isl);
+
+  // Еда зависит от площади пашни (arableLand)
+  const foodProd = Math.pow(Math.max(1, profs.farmers), 0.62) * Math.pow(isl.arableLand, 0.38) * e.foodPerFarmer * mult * step;
+  const foodCons = isl.pop * e.foodConsumptionPerPop * step;
+  isl.food = clamp(isl.food + foodProd - foodCons, 0, maxStore);
+
+  // Сырье зависит от гор и лесов (mineralLand)
+  const matProd = Math.pow(Math.max(1, profs.miners), 0.62) * Math.pow(isl.mineralLand, 0.38) * e.materialsPerMiner * mult * step;
+  isl.materials = clamp(isl.materials + matProd, 0, maxStore);
+
+  // Товары производятся из сырья ремесленниками
+  const possibleGoods = Math.min(isl.materials * 0.5, profs.artisans * e.goodsPerArtisan * (1 + isl.tech * 0.01) * step);
+  const goodsWear = isl.goods * e.goodsWear * step;
+  isl.materials = clamp(isl.materials - possibleGoods * e.materialsPerGood, 0, maxStore);
+  isl.goods = clamp(isl.goods + possibleGoods - goodsWear, 0, maxStore);
+}
+
+function updatePopulation(isl, step) {
+  const e = CONFIG.economy;
+  if (isl.food > isl.pop * 0.25) {
+    const growthRate = e.growthRate * (1 - isl.pop / Math.max(1, getCarryingCapacity(isl)));
+    isl.pop = Math.max(e.minPopulation, isl.pop + isl.pop * growthRate * step);
+  } else {
+    isl.pop = Math.max(e.minPopulation, isl.pop - isl.pop * e.shrinkRate * step);
+  }
+}
+
+function advanceScience(isl, profs, step) {
+  const e = CONFIG.economy;
+  const hungerPenalty = isl.food < 10 ? 0.1 : 1.0; // наука блокируется при остром голоде
+  isl.tech += profs.scientists * e.sciencePerScientist * (1 + isl.goods * 0.002) * hungerPenalty * step;
+}
+
+// Экспедиции и колонизация (требуют сырья на корабли)
+function exploreAndColonize(isl, profs, step) {
+  const x = CONFIG.expansion;
+  if (isl.tech < x.techThreshold || isl.materials < x.materialsThreshold) return;
+  if (rand() >= 0.018 * profs.explorers * step) return;
+
+  const unknown = state.islands.filter(other => !isl.discovered.has(other.id));
+  if (unknown.length === 0) return;
+
+  unknown.sort((a, b) => dist(a, isl) - dist(b, isl));
+  const target = unknown[0];
+  if (dist(target, isl) >= x.rangeBase + isl.tech * x.rangePerTech) return;
+
+  isl.materials -= x.materialsCost;
+  isl.discovered.add(target.id);
+  target.discovered.add(isl.id);
+
+  const rid = routeIdOf(isl, target);
+  if (!state.routes.find(r => r.id === rid)) {
+    state.routes.push({ id: rid, source: isl, target, lastActive: state.year });
+    addLog(isl.name + ' открыл морской путь к ' + target.name + '.');
+  }
+
+  // Колонизация пустого острова
+  if (!target.inhabited && isl.pop > x.colonyMinPop && isl.food > x.colonyMinFood) {
+    target.inhabited = true;
+    target.pop = x.colonyStartPop;
+    isl.pop -= x.colonists;
+    isl.food -= x.colonyFoodCost;
+    target.tech = isl.tech * 0.75;
+    spawnPacket(isl, target, 'tech', 0);
+    addLog('Колонисты с ' + isl.name + ' заселили ' + target.name + '!');
+  }
+}
+
+// Гравитационная торговля по разнице локальных цен
+function trade(isl, profs, step) {
+  const t = CONFIG.trade;
+  const myPrices = getResourcePrices(isl);
+  if (rand() >= (t.chanceBase + (profs.merchants / Math.max(1, isl.pop)) * t.chancePerMerchant) * step) return;
+
+  isl.discovered.forEach(targetId => {
+    if (targetId === isl.id) return;
+    const target = state.islands[targetId];
+    if (!target || !target.inhabited) return;
+
+    const targetPrices = getResourcePrices(target);
+    const route = state.routes.find(r => r.id === routeIdOf(isl, target));
+
+    const tryExport = (type, stock, priceMine, priceTheirs) => {
+      const sellRatio = t.priceRatio[type];
+      if (priceTheirs <= priceMine * sellRatio) return false;
+      const amt = t.lots[type];
+      if (stock < t.minStock[type]) return false;
+      if (type === 'food') { isl.food -= amt; isl.tradeProfit += (priceTheirs - priceMine) * t.profitFactor[type]; }
+      else if (type === 'mat') { isl.materials -= amt; isl.tradeProfit += (priceTheirs - priceMine) * t.profitFactor[type]; }
+      else { isl.goods -= amt; isl.tradeProfit += (priceTheirs - priceMine) * t.profitFactor[type]; }
+      spawnPacket(isl, target, type, amt);
+      if (route) route.lastActive = state.year;
+      return true;
+    };
+
+    if (tryExport('food', isl.food, myPrices.food, targetPrices.food)) return;
+    if (tryExport('mat', isl.materials, myPrices.mat, targetPrices.mat)) return;
+    if (tryExport('goods', isl.goods, myPrices.goods, targetPrices.goods)) return;
+
+    // Диффузия знаний
+    if (isl.tech > target.tech + t.techDiffusionGap && rand() < t.techDiffusionChance) {
+      spawnPacket(isl, target, 'tech', (isl.tech - target.tech) * 0.04);
+      if (route) route.lastActive = state.year;
+    }
   });
 }
 
-/* ============================================================
-   9. СИМУЛЯЦИЯ (с учётом действий DQN)
-   ============================================================ */
+function spawnPacket(source, target, type, value) {
+  if (state.packets.length >= CONFIG.trade.packetsMax) return;
+  state.packets.push({ source, target, type, value, progress: 0 });
+}
+
+function movePackets(step) {
+  for (let i = state.packets.length - 1; i >= 0; i--) {
+    const p = state.packets[i];
+    p.progress += (0.014 + p.source.tech * 0.00015) * step;
+    if (p.progress < 1) continue;
+    if (p.type === 'food') p.target.food += p.value;
+    else if (p.type === 'mat') p.target.materials += p.value;
+    else if (p.type === 'goods') p.target.goods += p.value;
+    else p.target.tech += p.value;
+    state.packets.splice(i, 1);
+  }
+}
+
+// Чистка заброшенных маршрутов, чтобы «спагетти» не копилось вечно
+function pruneRoutes() {
+  if (state.routes.length <= CONFIG.trade.routesMax) return;
+  state.routes = state.routes.filter(r => state.year - r.lastActive < CONFIG.trade.routeStaleYears);
+}
 
 function simulationTick(dt) {
   if (state.paused) return;
   const step = dt * state.speed;
-  const prevYear = state.year;
   state.year += step * 0.5;
 
   state.islands.forEach(isl => {
-    if (!isl.inhabited) return;
+    if (!isl.inhabited || isl.pop <= 0) return;
+
+    // Решение DQN раз в CONFIG.dqn.decisionInterval игровых лет
+    isl.decisionTimer += step;
+    if (isl.decisionTimer >= CONFIG.dqn.decisionInterval) {
+      isl.decisionTimer = 0;
+      updateStrategy(isl, getNormalizedState(isl));
+    }
     const profs = getProfessions(isl);
 
-    const foodProduced = profs.farmers * 0.45 * isl.fertility * step;
-    const foodConsumed = isl.pop * 0.22 * step;
-    isl.food = Math.max(0, Math.min(2000, isl.food + foodProduced - foodConsumed));
-
-    if (isl.food > isl.pop * 0.5) isl.pop += isl.pop * 0.015 * step;
-    else if (isl.food <= 5) isl.pop = Math.max(10, isl.pop - isl.pop * 0.03 * step);
-
-    // Бонус к науке при действии "Наука"
-    const techMult = isl.currentAction === 1 ? 1.4 : 1.0;
-    isl.tech += profs.inventors * 0.08 * step * techMult;
-
-    // История
-    const curYear = Math.floor(state.year);
-    if (curYear - isl.lastRecordedYear >= 4) {
-      isl.lastRecordedYear = curYear;
-      isl.history.push({ year: curYear, pop: isl.pop, tech: isl.tech, food: isl.food });
-      if (isl.history.length > 80) isl.history.shift();
-    }
-
-    // Экспансия — буст к открытию
-    const discoverMult = isl.currentAction === 2 ? 2.0 : 1.0;
-    if (isl.tech >= 25 && Math.random() < 0.015 * profs.explorers * step * discoverMult) {
-      const unknown = state.islands.filter(o => !isl.discovered.has(o.id));
-      if (unknown.length > 0) {
-        unknown.sort((a, b) => Math.hypot(a.x - isl.x, a.y - isl.y) - Math.hypot(b.x - isl.x, b.y - isl.y));
-        const target = unknown[0];
-        const dist = Math.hypot(target.x - isl.x, target.y - isl.y);
-        const reach = 150 + isl.tech * (isl.currentAction === 2 ? 5 : 3.5);
-        if (dist < reach) {
-          isl.discovered.add(target.id);
-          target.discovered.add(isl.id);
-          const rid = routeKey(isl.id, target.id);
-          if (!state.routes.find(r => r.id === rid)) {
-            state.routes.push({ id: rid, source: isl, target, volume: 1, lastActivity: state.year });
-            addLog('Остров <b>' + isl.name + '</b> открыл путь к <b>' + target.name + '</b>.');
-          }
-          if (!target.inhabited && isl.pop > 60) {
-            target.inhabited = true;
-            target.pop = 25;
-            isl.pop -= 25;
-            target.tech = isl.tech * 0.7;
-            target.colonizedYear = Math.floor(state.year);
-            // Сброс DQN-буфера новой колонии
-            target.lastState = null;
-            target.lastAction = null;
-            target.lastPop = target.pop;
-            target.lastTech = target.tech;
-            spawnPacket(isl, target, 'migration');
-            addLog('Поселенцы с <b>' + isl.name + '</b> основали колонию на <b>' + target.name + '</b>.');
-          }
-        }
-      }
-    }
-
-    // Торговля и диффузия. Изоляция блокирует исходящие, торговля — усиливает.
-    if (isl.currentAction === 4) return;
-
-    const tradeProb = isl.currentAction === 3 ? 0.09 : 0.04;
-    const tradeThreshold = isl.currentAction === 3 ? 40 : 80;
-
-    isl.discovered.forEach(targetId => {
-      if (targetId === isl.id) return;
-      const target = state.islands[targetId];
-      if (!target.inhabited) return;
-      if (isl.food > target.food + tradeThreshold && Math.random() < tradeProb * step) {
-        isl.food -= 25;
-        spawnPacket(isl, target, 'trade', 25);
-      }
-      if (isl.tech > target.tech + 10 && Math.random() < 0.03 * step) {
-        spawnPacket(isl, target, 'tech', (isl.tech - target.tech) * 0.05);
-      }
-    });
+    produce(isl, profs, step);
+    updatePopulation(isl, step);
+    advanceScience(isl, profs, step);
+    exploreAndColonize(isl, profs, step);
+    trade(isl, profs, step);
   });
 
-  // Движение пакетов
-  for (let i = state.packets.length - 1; i >= 0; i--) {
-    const p = state.packets[i];
-    p.progress += (0.012 + p.source.tech * 0.0002) * step;
-    if (p.progress >= 1) {
-      if (p.type === 'trade') p.target.food += p.value;
-      if (p.type === 'tech') p.target.tech += p.value;
-      state.packets.splice(i, 1);
-    }
-  }
+  movePackets(step);
+  pruneRoutes();
+}
 
-  // Триггер DQN и Летописца раз в игровой год
-  if (Math.floor(state.year) > Math.floor(prevYear)) {
-    dqnStep();
-    Chronicler.tick();
+/* --------------------------- 8. Отрисовка -------------------------- */
+
+function getBiomeColor(biome) {
+  return BIOME_COLORS[biome] || BIOME_COLORS.plain;
+}
+
+// Цвет ячейки под активной линзой
+function islandCellColor(isl, cell) {
+  if (!isl.inhabited) return state.lens === 'biome' ? getBiomeColor(cell.biome) : '#1e293b';
+  switch (state.lens) {
+    case 'food': return SCALES.food(clamp(isl.food, 0, 600));
+    case 'goods': return SCALES.goods(clamp(isl.goods, 0, 250));
+    case 'tech': return SCALES.tech(clamp(isl.tech, 0, 120));
+    default: return getBiomeColor(cell.biome);
   }
 }
 
-function spawnPacket(source, target, type, value = 0) {
-  if (state.packets.length > 400) return;
-  state.packets.push({ source, target, type, value, progress: 0 });
-  const route = state.routes.find(r => r.id === routeKey(source.id, target.id));
-  if (route) route.lastActivity = state.year;
+function renderStaticMap() {
+  gIslands.selectAll('*').remove();
+  gBadges.selectAll('*').remove();
+  gNodes.selectAll('*').remove();
+
+  state.islands.forEach(isl => {
+    const group = gIslands.append('g')
+      .attr('class', 'island-group')
+      .style('cursor', 'pointer')
+      .on('click', () => { state.selectedIslandId = isl.id; inspectorIslandId = null; updateUI(); })
+      .on('mouseenter', () => { state.hoveredIslandId = isl.id; })
+      .on('mouseleave', () => { state.hoveredIslandId = null; });
+
+    group.selectAll('path')
+      .data(isl.cells)
+      .enter()
+      .append('path')
+      .attr('d', d => 'M' + d.poly.join('L') + 'Z')
+      .attr('fill', d => getBiomeColor(d.biome))
+      .attr('stroke', '#0f172a')
+      .attr('stroke-width', 0.8);
+
+    group.append('text')
+      .attr('x', isl.x)
+      .attr('y', isl.y + isl.radius + 14)
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#cbd5e1')
+      .attr('font-size', '11px')
+      .attr('font-weight', '600')
+      .text(isl.name);
+
+    // Бейдж решения DQN над островом
+    const badge = gBadges.append('g')
+      .attr('class', 'island-badge')
+      .attr('transform', 'translate(' + isl.x + ',' + (isl.y - isl.radius - 8) + ')');
+    badge.append('rect')
+      .attr('x', -14).attr('y', -11).attr('width', 28).attr('height', 18)
+      .attr('rx', 5).attr('fill', '#0f172a').attr('stroke', '#334155').attr('stroke-width', 1);
+    badge.append('text')
+      .attr('class', 'badge-icon')
+      .attr('y', 2).attr('text-anchor', 'middle').attr('font-size', '11px')
+      .text(ACTIONS[0].icon);
+
+    // Абстрактный узел для семантического зума
+    const node = gNodes.append('g')
+      .attr('transform', 'translate(' + isl.x + ',' + isl.y + ')')
+      .style('cursor', 'pointer')
+      .on('click', () => { state.selectedIslandId = isl.id; inspectorIslandId = null; updateUI(); });
+    node.append('circle').attr('r', 18).attr('fill', '#1e293b').attr('stroke', '#38bdf8').attr('stroke-width', 2);
+    node.append('text')
+      .attr('y', 4).attr('text-anchor', 'middle').attr('fill', '#fff')
+      .attr('font-size', '10px').attr('font-weight', 'bold')
+      .text(isl.name.slice(0, 3).toUpperCase());
+  });
 }
 
+// Точка на квадратичной дуге между островами
 function getCurvePoint(p0, p1, t) {
-  const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
-  const dx = p1.x - p0.x, dy = p1.y - p0.y;
-  const cx = mx - dy * 0.15, cy = my + dx * 0.15;
+  const mx = (p0.x + p1.x) / 2;
+  const my = (p0.y + p1.y) / 2;
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const cx = mx - dy * 0.15;
+  const cy = my + dx * 0.15;
+  const u = 1 - t;
   return {
-    x: (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * cx + t * t * p1.x,
-    y: (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * cy + t * t * p1.y,
-    cx, cy,
+    x: u * u * p0.x + 2 * u * t * cx + t * t * p1.x,
+    y: u * u * p0.y + 2 * u * t * cy + t * t * p1.y,
+    cx, cy
   };
 }
 
-/* ============================================================
-   10. РЕНДЕР
-   ============================================================ */
-
 function renderFrame() {
-  const techScale = d3.scaleSequential(d3.interpolateBlues).domain([0, 100]);
-  const foodScale = d3.scaleSequential(d3.interpolateYlGn).domain([0, 600]);
-
-  gIslands.selectAll('.island-group').each(function (d, i) {
+  // Перекраска ячеек под линзу
+  gIslands.selectAll('.island-group').each(function (_, i) {
     const isl = state.islands[i];
     if (!isl) return;
-    d3.select(this).selectAll('path').attr('fill', cell => {
-      if (state.lens === 'tech') return isl.inhabited ? techScale(Math.min(100, isl.tech)) : '#1e293b';
-      if (state.lens === 'food') return isl.inhabited ? foodScale(Math.min(600, isl.food)) : '#1e293b';
-      return getBiomeColor(cell.biome);
-    });
+    d3.select(this).selectAll('path').attr('fill', cell => islandCellColor(isl, cell));
   });
 
-  gIslands.selectAll('.island-name').each(function (d, i) {
+  // Бейджи решений DQN
+  gBadges.selectAll('.island-badge').each(function (_, i) {
     const isl = state.islands[i];
     if (!isl) return;
-    d3.select(this).attr('font-size', (10 + Math.min(6, Math.sqrt(isl.pop || 0) / 6)) + 'px');
+    const sel = d3.select(this);
+    sel.style('opacity', isl.inhabited ? 1 : 0);
+    const starving = isl.inhabited && isl.food < CONFIG.economy.starvingThreshold;
+    sel.select('rect').attr('stroke', starving ? '#ef4444' : '#38bdf8');
+    sel.select('.badge-icon').text(starving ? '⚠️' : ACTIONS[isl.currentAction].icon);
   });
 
-  // Маршруты
+  // Маршруты: неактивные почти прозрачны, hovered — подсвечен
+  const hover = state.hoveredIslandId;
   const routeLines = gRoutes.selectAll('path').data(state.routes, d => d.id);
-  routeLines.enter().append('path').attr('fill', 'none').attr('stroke', '#38bdf8')
+  routeLines.enter()
+    .append('path')
+    .attr('fill', 'none')
+    .attr('stroke-dasharray', '3,3')
     .merge(routeLines)
     .attr('d', d => {
       const pt = getCurvePoint(d.source, d.target, 0.5);
       return 'M ' + d.source.x + ' ' + d.source.y + ' Q ' + pt.cx + ' ' + pt.cy + ' ' + d.target.x + ' ' + d.target.y;
     })
-    .attr('stroke-opacity', d => {
-      const age = state.year - (d.lastActivity || 0);
-      let base = age < 2 ? 0.85 : age < 8 ? 0.5 : age < 20 ? 0.22 : age < 50 ? 0.08 : 0.03;
-      if (state.hoveredIslandId !== null) {
-        const rel = d.source.id === state.hoveredIslandId || d.target.id === state.hoveredIslandId;
-        base = rel ? Math.min(1, base * 1.5 + 0.4) : base * 0.1;
-      }
-      return base;
+    .attr('stroke', d => {
+      if (hover === null) return '#38bdf8';
+      return (d.source.id === hover || d.target.id === hover) ? '#38bdf8' : '#1e293b';
     })
-    .attr('stroke-width', d => {
-      const age = state.year - (d.lastActivity || 0);
-      let w = age < 2 ? 3 : age < 8 ? 2 : age < 20 ? 1.2 : 0.8;
-      if (state.hoveredIslandId !== null) {
-        const rel = d.source.id === state.hoveredIslandId || d.target.id === state.hoveredIslandId;
-        if (rel) w *= 1.6;
-      }
-      return w;
+    .attr('stroke-width', d => (hover !== null && (d.source.id === hover || d.target.id === hover)) ? 2 : 1.2)
+    .attr('stroke-opacity', d => {
+      if (hover !== null) return (d.source.id === hover || d.target.id === hover) ? 0.85 : 0.05;
+      return state.year - d.lastActive < CONFIG.trade.routeActiveYears ? 0.35 : 0.06;
     });
 
-  // Бейджи статуса и действия
-  gBadges.selectAll('.badge-group').each(function (d) {
-    const status = getStatus(d);
-    const act = ACTIONS[d.currentAction] || ACTIONS[0];
-    d3.select(this).attr('transform', 'translate(' + d.x + ',' + (d.y - d.radius - 14) + ')');
-    d3.select(this).select('.badge-status').attr('x', -10).attr('fill', status.color)
-      .text(status.icon).style('opacity', status.icon ? 1 : 0);
-    d3.select(this).select('.badge-action').attr('x', 10).attr('fill', act.color)
-      .text(d.inhabited ? act.icon : '').style('opacity', d.inhabited ? 0.9 : 0);
-  });
-
-  // Размер узлов по населению
-  gNodes.selectAll('.node-circle').attr('r', d => 10 + Math.min(22, Math.sqrt(d.pop || 0) * 1.1));
-
-  // Canvas: пакеты
+  // Корабли на Canvas
   ctx.clearRect(0, 0, width, height);
   ctx.save();
   ctx.translate(state.zoomTransform.x, state.zoomTransform.y);
   ctx.scale(state.zoomTransform.k, state.zoomTransform.k);
-
   state.packets.forEach(p => {
-    const rgb = p.type === 'trade' ? [245, 158, 11] : p.type === 'tech' ? [56, 189, 248] : [16, 185, 129];
-    for (let i = 3; i >= 1; i--) {
-      const t = p.progress - i * 0.015;
-      if (t < 0) continue;
-      const tp = getCurvePoint(p.source, p.target, t);
-      ctx.beginPath();
-      ctx.arc(tp.x, tp.y, Math.max(0.5, 2.5 - i * 0.5), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (0.4 - i * 0.1) + ')';
-      ctx.fill();
-    }
     const pos = getCurvePoint(p.source, p.target, p.progress);
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
+    ctx.fillStyle = PACKET_COLORS[p.type] || PACKET_COLORS.tech;
     ctx.fill();
   });
   ctx.restore();
 }
 
-/* ============================================================
-   11. СПАРКЛАЙН И Q-VALUES
-   ============================================================ */
+/* --------------------------- 9. Интерфейс -------------------------- */
 
-let lastSparklineUpdate = 0;
+let inspectorIslandId = null;
+let qRows = [];
 
-function renderSparkline(isl) {
-  const svgEl = d3.select('#sparkline');
-  svgEl.selectAll('*').remove();
-  const data = isl.history || [];
-  if (data.length < 2) {
-    svgEl.append('text').attr('x', 150).attr('y', 30).attr('text-anchor', 'middle')
-      .attr('fill', '#475569').attr('font-size', '10').text('Недостаточно истории');
-    return;
-  }
-  const w = 300, h = 56, pad = 5;
-  const minYear = data[0].year;
-  const maxYear = data[data.length - 1].year;
-  const maxPop = Math.max(10, ...data.map(d => d.pop));
-  const maxTech = Math.max(10, ...data.map(d => d.tech));
-
-  const xS = d3.scaleLinear().domain([minYear, maxYear === minYear ? minYear + 1 : maxYear]).range([pad, w - pad]);
-  const popS = d3.scaleLinear().domain([0, maxPop]).range([h - pad, pad]);
-  const techS = d3.scaleLinear().domain([0, maxTech]).range([h - pad, pad]);
-
-  svgEl.append('path').attr('d', d3.line().x(d => xS(d.year)).y(d => popS(d.pop))(data))
-    .attr('fill', 'none').attr('stroke', '#22c55e').attr('stroke-width', 1.6);
-  svgEl.append('path').attr('d', d3.line().x(d => xS(d.year)).y(d => techS(d.tech))(data))
-    .attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.2).attr('stroke-dasharray', '3,3');
-  svgEl.append('text').attr('x', pad).attr('y', 10).attr('fill', '#22c55e').attr('font-size', '9').text('Население');
-  svgEl.append('text').attr('x', pad + 62).attr('y', 10).attr('fill', '#38bdf8').attr('font-size', '9').text('Наука');
-}
-
-function renderQValues(isl) {
-  const el = document.getElementById('qvalues');
-  el.innerHTML = '';
-  if (!isl.qValues) { document.getElementById('q-confidence').textContent = '—'; return; }
-
-  // Softmax уверенность
-  const qs = isl.qValues;
-  const maxQ = Math.max(...qs);
-  const expSum = qs.reduce((s, q) => s + Math.exp(q - maxQ), 0);
-  const conf = (Math.exp(qs[isl.currentAction] - maxQ) / expSum * 100).toFixed(0);
-  document.getElementById('q-confidence').textContent = conf + '%';
-
-  const absMax = Math.max(...qs.map(Math.abs), 0.5);
-  qs.forEach((q, i) => {
-    const a = ACTIONS[i];
-    const chosen = isl.currentAction === i;
-    const pct = Math.max(3, Math.abs(q) / absMax * 100);
+// Каркас инспектора Q-values строится один раз при смене острова
+function buildInspector() {
+  dom.qContainer.innerHTML = '';
+  qRows = ACTIONS.map(act => {
     const row = document.createElement('div');
-    row.innerHTML =
-      '<div class="stat-row"><span style="color:' + (chosen ? a.color : '#94a3b8') + '">' +
-      a.icon + ' ' + a.label + '</span>' +
-      '<span class="stat-val" style="color:' + (chosen ? a.color : '#64748b') + '">' +
-      q.toFixed(2) + '</span></div>' +
-      '<div class="q-bar"><div class="q-fill" style="background:' +
-      (chosen ? a.color : '#334155') + '; width:' + pct + '%"></div></div>';
-    el.appendChild(row);
+    row.className = 'q-row';
+    const label = document.createElement('span');
+    label.className = 'q-label';
+    label.textContent = act.name;
+    const wrap = document.createElement('div');
+    wrap.className = 'q-bar-wrap';
+    const bar = document.createElement('div');
+    bar.className = 'q-bar';
+    wrap.appendChild(bar);
+    const val = document.createElement('span');
+    val.className = 'q-val';
+    row.append(label, wrap, val);
+    dom.qContainer.appendChild(row);
+    return { bar, val };
   });
 }
 
-/* ============================================================
-   12. ОБНОВЛЕНИЕ UI
-   ============================================================ */
+function updateQValues(isl) {
+  const q = isl.dqn.lastQ;
+  if (!q || q.length !== ACTIONS.length) return;
+  const min = Math.min(...q);
+  const max = Math.max(...q);
+  const span = Math.max(0.1, max - min);
+  q.forEach((val, idx) => {
+    const row = qRows[idx];
+    if (!row) return;
+    row.bar.style.width = Math.max(8, ((val - min) / span) * 100) + '%';
+    row.bar.style.background = idx === isl.currentAction ? '#38bdf8' : '#334155';
+    row.val.textContent = val.toFixed(2);
+  });
+}
+
+function updateInspector(isl) {
+  const inhabited = isl.inhabited;
+  dom.inspName.textContent = isl.name;
+  dom.inspStrategy.textContent = inhabited ? ACTIONS[isl.currentAction].name : 'Пусто';
+  dom.inspRole.textContent = inhabited ? ACTIONS[isl.currentAction].desc : 'Необитаем';
+  dom.inspContent.style.display = 'block';
+
+  const K = getCarryingCapacity(isl);
+  const maxStore = getMaxStorage(isl);
+  const prices = getResourcePrices(isl);
+
+  dom.inspPop.textContent = Math.floor(isl.pop) + ' / ' + K;
+  dom.inspTech.textContent = isl.tech.toFixed(1);
+
+  dom.inspFood.textContent = Math.floor(isl.food) + ' / ' + maxStore;
+  dom.priceFood.textContent = prices.food.toFixed(2);
+  dom.barFood.style.width = clamp((isl.food / maxStore) * 100, 0, 100) + '%';
+
+  dom.inspMat.textContent = Math.floor(isl.materials) + ' / ' + maxStore;
+  dom.priceMat.textContent = prices.mat.toFixed(2);
+  dom.barMat.style.width = clamp((isl.materials / maxStore) * 100, 0, 100) + '%';
+
+  dom.inspGoods.textContent = Math.floor(isl.goods);
+  dom.goodsMult.textContent = getGoodsMultiplier(isl).toFixed(2);
+  dom.barGoods.style.width = clamp((isl.goods / (maxStore * 0.5)) * 100, 0, 100) + '%';
+
+  const profs = getProfessions(isl);
+  dom.profPrimary.textContent = profs.farmers + ' / ' + profs.miners;
+  dom.profSec.textContent = profs.artisans + ' / ' + profs.scientists;
+  dom.profTert.textContent = profs.merchants + ' / ' + profs.explorers;
+
+  updateQValues(isl);
+}
 
 function updateUI() {
-  const now = performance.now();
-  document.getElementById('year-val').textContent = Math.floor(state.year);
-
+  dom.year.textContent = Math.floor(state.year);
   const inhabited = state.islands.filter(i => i.inhabited);
-  const totalPop = inhabited.reduce((s, i) => s + Math.floor(i.pop), 0);
-  document.getElementById('stat-islands').textContent = inhabited.length + ' / ' + state.islands.length;
-  document.getElementById('stat-pop').textContent = totalPop;
-  document.getElementById('stat-routes').textContent = state.routes.length;
-  document.getElementById('stat-decisions').textContent = state.totalDecisions;
+  const totalPop = inhabited.reduce((sum, i) => sum + Math.floor(i.pop), 0);
+  const activeRoutes = state.routes.filter(r => state.year - r.lastActive < CONFIG.trade.routeActiveYears).length;
+
+  dom.statIslands.textContent = inhabited.length + ' / ' + state.islands.length;
+  dom.statPop.textContent = totalPop;
+  dom.statRoutes.textContent = activeRoutes + ' (всего ' + state.routes.length + ')';
+  dom.statDecisions.textContent = state.decisionsCount;
 
   const isl = state.islands[state.selectedIslandId];
   if (!isl) return;
-
-  document.getElementById('insp-name').textContent = isl.name;
-  document.getElementById('insp-content').style.display = 'block';
-
-  const status = getStatus(isl);
-  const statusEl = document.getElementById('insp-status');
-  statusEl.textContent = status.label;
-  statusEl.style.background = status.badgeBg;
-  statusEl.style.color = status.color || '#e2e8f0';
-
-  document.getElementById('insp-ideology').textContent = isl.ideology || '— (формируется)';
-
-  document.getElementById('insp-pop').textContent = Math.floor(isl.pop);
-  document.getElementById('insp-tech').textContent = isl.tech.toFixed(1);
-  document.getElementById('bar-tech').style.width = Math.min(100, isl.tech) + '%';
-  document.getElementById('insp-food').textContent = Math.floor(isl.food);
-  document.getElementById('bar-food').style.width = Math.min(100, (isl.food / 500) * 100) + '%';
-
-  const profs = getProfessions(isl);
-  document.getElementById('prof-farmers').textContent = profs.farmers;
-  document.getElementById('prof-inventors').textContent = profs.inventors;
-  document.getElementById('prof-merchants').textContent = profs.merchants;
-  document.getElementById('prof-explorers').textContent = profs.explorers;
-
-  // Синхронизация слайдеров награды
-  if (isl.rewardWeights) {
-    document.getElementById('w-pop').value = isl.rewardWeights.pop;
-    document.getElementById('w-pop-val').textContent = isl.rewardWeights.pop.toFixed(1);
-    document.getElementById('w-tech').value = isl.rewardWeights.tech;
-    document.getElementById('w-tech-val').textContent = isl.rewardWeights.tech.toFixed(1);
-    document.getElementById('w-hunger').value = isl.rewardWeights.hunger;
-    document.getElementById('w-hunger-val').textContent = isl.rewardWeights.hunger;
+  if (inspectorIslandId !== isl.id) {
+    inspectorIslandId = isl.id;
+    buildInspector();
   }
-
-  if (now - lastSparklineUpdate > 400) {
-    lastSparklineUpdate = now;
-    renderSparkline(isl);
-    renderQValues(isl);
-  }
+  updateInspector(isl);
 }
 
-/* ============================================================
-   13. ОБРАБОТЧИКИ
-   ============================================================ */
+// --- Обработчики управления ---
 
-document.getElementById('btn-pause').onclick = function () {
+$('btn-pause').onclick = function () {
   state.paused = !state.paused;
   this.textContent = state.paused ? 'Продолжить' : 'Пауза';
   this.classList.toggle('active', state.paused);
 };
-document.getElementById('btn-speed-1').onclick = function () {
+
+$('btn-speed-1').onclick = function () {
   state.speed = 1;
   this.classList.add('active');
-  document.getElementById('btn-speed-3').classList.remove('active');
+  $('btn-speed-3').classList.remove('active');
 };
-document.getElementById('btn-speed-3').onclick = function () {
+
+$('btn-speed-3').onclick = function () {
   state.speed = 3;
   this.classList.add('active');
-  document.getElementById('btn-speed-1').classList.remove('active');
+  $('btn-speed-1').classList.remove('active');
 };
-document.getElementById('btn-regen').onclick = generateWorld;
+
+$('btn-regen').onclick = generateWorld;
+
 document.querySelectorAll('.lens-btn').forEach(btn => {
   btn.onclick = function () {
     document.querySelectorAll('.lens-btn').forEach(b => b.classList.remove('active'));
@@ -1146,46 +1109,37 @@ document.querySelectorAll('.lens-btn').forEach(btn => {
   };
 });
 
-// Слайдеры награды
-['pop', 'tech', 'hunger'].forEach(k => {
-  const slider = document.getElementById('w-' + k);
-  slider.addEventListener('input', function () {
-    const isl = state.islands[state.selectedIslandId];
-    if (!isl || !isl.rewardWeights) return;
-    isl.rewardWeights[k] = parseFloat(this.value);
-    document.getElementById('w-' + k + '-val').textContent =
-      k === 'hunger' ? this.value : parseFloat(this.value).toFixed(1);
-  });
+['pop', 'tech', 'trade'].forEach(key => {
+  $('w-' + key).oninput = function () {
+    state.weights[key] = parseFloat(this.value);
+    $('v-' + key).textContent = this.value;
+  };
 });
 
-document.getElementById('btn-apply-reward').onclick = function () {
-  const isl = state.islands[state.selectedIslandId];
-  if (!isl || !isl.rewardWeights) return;
-  state.islands.forEach(other => {
-    if (other.inhabited) other.rewardWeights = { ...isl.rewardWeights };
-  });
-  addLog('⚖️ Веса награды скопированы на все обитаемые острова.');
-};
+window.addEventListener('resize', resizeCanvas);
 
-window.addEventListener('resize', () => {
-  width = container.clientWidth;
-  height = container.clientHeight;
-  canvas.width = width;
-  canvas.height = height;
-});
+/* ------------------------- 10. Главный цикл ------------------------ */
 
-/* ============================================================
-   14. СТАРТ
-   ============================================================ */
-
+resizeCanvas();
 generateWorld();
+
 let lastTime = performance.now();
+let uiAccum = 0;
+
 function loop(now) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
+
   simulationTick(dt);
   renderFrame();
-  updateUI();
+
+  // Панель обновляется ~8 раз в секунду, а не на каждый кадр
+  uiAccum += dt;
+  if (uiAccum >= CONFIG.ui.updateInterval) {
+    uiAccum = 0;
+    updateUI();
+  }
+
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
