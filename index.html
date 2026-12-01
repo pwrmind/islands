@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Islands: Emergence Simulation (D3.js Prototype)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.2/d3.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0b131e; color: #e2e8f0; overflow: hidden; display: flex; height: 100vh; }
+    
+    #canvas-container { flex: 1; position: relative; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+    svg, canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    canvas { pointer-events: none; }
+
+    #sidebar {
+      width: 340px; background: #111b29; border-left: 1px solid #1e293b;
+      padding: 20px; display: flex; flex-direction: column; gap: 16px; z-index: 10;
+      overflow-y: auto;
+    }
+    h1 { font-size: 18px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
+    .subtitle { font-size: 12px; color: #94a3b8; margin-top: -10px; }
+    
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+      transition: all 0.2s;
+    }
+    button:hover { background: #334155; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+    .card {
+      background: #162233; border: 1px solid #1e293b; border-radius: 8px; padding: 14px;
+    }
+    .card-title { font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 10px; }
+    
+    .stat-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+    .stat-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .bar-bg { width: 100%; height: 6px; background: #0f172a; border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+    .bar-fill { height: 100%; transition: width 0.2s; }
+
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    #log {
+      font-size: 11px; color: #94a3b8; max-height: 150px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .log-entry { border-left: 2px solid #38bdf8; padding-left: 6px; }
+    .hint { font-size: 11px; color: #64748b; line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+<div id="canvas-container">
+  <svg id="map-svg"></svg>
+  <canvas id="traffic-canvas"></canvas>
+</div>
+
+<div id="sidebar">
+  <div>
+    <h1>ISLANDS // SIM</h1>
+    <div class="subtitle">Эмерджентная симуляция архипелага</div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-pause">Пауза</button>
+    <button id="btn-speed-1" class="active">1x</button>
+    <button id="btn-speed-3">3x</button>
+    <button id="btn-regen">Новый мир</button>
+  </div>
+
+  <div class="controls">
+    <button class="lens-btn active" data-lens="biome">Биомы</button>
+    <button class="lens-btn" data-lens="tech">Наука</button>
+    <button class="lens-btn" data-lens="food">Еда</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Глобальная статистика (Год: <span id="year-val">1</span>)</div>
+    <div class="stat-row"><span>Островов заселено:</span><span class="stat-val" id="stat-islands">0</span></div>
+    <div class="stat-row"><span>Общее население:</span><span class="stat-val" id="stat-pop">0</span></div>
+    <div class="stat-row"><span>Активных маршрутов:</span><span class="stat-val" id="stat-routes">0</span></div>
+  </div>
+
+  <div class="card" id="inspector">
+    <div class="card-title">Инспектор: <span id="insp-name" style="color:#38bdf8">Кликните на остров</span></div>
+    <div id="insp-content" style="display:none;">
+      <div class="stat-row"><span>Население:</span><span class="stat-val" id="insp-pop">0</span></div>
+      <div class="stat-row"><span>Уровень технологий:</span><span class="stat-val" id="insp-tech">0</span></div>
+      <div class="bar-bg"><div id="bar-tech" class="bar-fill" style="background:#38bdf8; width:0%"></div></div>
+      
+      <div class="stat-row"><span>Запасы еды:</span><span class="stat-val" id="insp-food">0</span></div>
+      <div class="bar-bg"><div id="bar-food" class="bar-fill" style="background:#22c55e; width:0%"></div></div>
+
+      <div class="card-title" style="margin-top:10px;">Профессии</div>
+      <div class="stat-row"><span>🌾 Фермеры:</span><span class="stat-val" id="prof-farmers">0</span></div>
+      <div class="stat-row"><span>💡 Изобретатели:</span><span class="stat-val" id="prof-inventors">0</span></div>
+      <div class="stat-row"><span>⛵ Торговцы:</span><span class="stat-val" id="prof-merchants">0</span></div>
+      <div class="stat-row"><span>🧭 Исследователи:</span><span class="stat-val" id="prof-explorers">0</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Потоки на карте</div>
+    <div class="legend-item"><div class="dot" style="background:#f59e0b"></div>Торговля (Еда / Ресурсы)</div>
+    <div class="legend-item"><div class="dot" style="background:#38bdf8"></div>Обмен знаниями (Технологии)</div>
+    <div class="legend-item"><div class="dot" style="background:#10b981"></div>Колонизация / Миграция</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Хроника событий</div>
+    <div id="log"></div>
+  </div>
+
+  <div class="hint">
+    💡 <b>Колесико мыши:</b> при отдалении карта переходит в режим абстрактного графа связей (как Mini Motorways).
+  </div>
+</div>
+
+<script>
+const container = document.getElementById('canvas-container');
+const svg = d3.select('#map-svg');
+const canvas = document.getElementById('traffic-canvas');
+const ctx = canvas.getContext('2d');
+
+let width = container.clientWidth;
+let height = container.clientHeight;
+canvas.width = width;
+canvas.height = height;
+
+let state = {
+  year: 1,
+  paused: false,
+  speed: 1,
+  lens: 'biome',
+  zoomTransform: d3.zoomIdentity,
+  islands: [],
+  routes: [],
+  packets: [],
+  selectedIslandId: null
+};
+
+const NAMES = ["Аура", "Веста", "Кронос", "Тарсис", "Нексус", "Оазис", "Мираж", "Элизиум", "Борей", "Зефир", "Гелиос", "Атлас", "Нова", "Сигма"];
+
+const gMain = svg.append('g');
+const gRoutes = gMain.append('g');
+const gIslands = gMain.append('g');
+const gNodes = gMain.append('g').style('opacity', 0);
+
+const zoom = d3.zoom()
+  .scaleExtent([0.4, 4])
+  .on('zoom', (event) => {
+    state.zoomTransform = event.transform;
+    gMain.attr('transform', event.transform);
+    
+    const k = event.transform.k;
+    const graphOpacity = Math.max(0, Math.min(1, (0.95 - k) * 4));
+    gNodes.style('opacity', graphOpacity);
+    gIslands.style('opacity', 1 - graphOpacity * 0.7);
+  });
+
+svg.call(zoom);
+
+function addLog(text) {
+  const log = document.getElementById('log');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.innerHTML = '<b>Год ' + Math.floor(state.year) + ':</b> ' + text;
+  log.prepend(div);
+  if (log.children.length > 30) log.lastChild.remove();
+}
+
+function generateWorld() {
+  state.year = 1;
+  state.islands = [];
+  state.routes = [];
+  state.packets = [];
+  document.getElementById('log').innerHTML = '';
+
+  const numIslands = 11;
+  const centers = [];
+  for (let i = 0; i < numIslands; i++) {
+    let cx, cy, tooClose;
+    let attempts = 0;
+    do {
+      tooClose = false;
+      cx = 120 + Math.random() * (width - 240);
+      cy = 100 + Math.random() * (height - 200);
+      for (let c of centers) {
+        if (Math.hypot(cx - c.x, cy - c.y) < 160) tooClose = true;
+      }
+      attempts++;
+    } while (tooClose && attempts < 100);
+
+    centers.push({
+      id: i,
+      name: NAMES[i % NAMES.length],
+      x: cx,
+      y: cy,
+      radius: 45 + Math.random() * 35,
+      inhabited: i < 7,
+      fertility: 0.6 + Math.random() * 0.8,
+      pop: i < 7 ? Math.floor(40 + Math.random() * 60) : 0,
+      food: i < 7 ? 100 : 200,
+      tech: i < 7 ? Math.random() * 15 : 0,
+      discovered: new Set([i]),
+      cells: []
+    });
+  }
+
+  const numPoints = 1200;
+  const points = Array.from({ length: numPoints }, () => [
+    Math.random() * width,
+    Math.random() * height
+  ]);
+  const delaunay = d3.Delaunay.from(points);
+  const voronoi = delaunay.voronoi([0, 0, width, height]);
+
+  for (let i = 0; i < numPoints; i++) {
+    const poly = voronoi.cellPolygon(i);
+    if (!poly) continue;
+    const [px, py] = points[i];
+
+    for (let c of centers) {
+      const dist = Math.hypot(px - c.x, py - c.y);
+      const noise = Math.sin(px * 0.05) * 10 + Math.cos(py * 0.05) * 10;
+      if (dist + noise < c.radius) {
+        const biome = dist < c.radius * 0.45 ? 'mountain' : (c.fertility > 1.0 ? 'forest' : 'plain');
+        c.cells.push({ poly, biome });
+        break;
+      }
+    }
+  }
+
+  state.islands = centers;
+  state.selectedIslandId = 0;
+  addLog("Архипелаг сформирован. Изолированные племена начинают развитие.");
+  renderStaticMap();
+}
+
+function getBiomeColor(biome) {
+  if (biome === 'mountain') return '#475569';
+  if (biome === 'forest') return '#15803d';
+  return '#4d7c0f';
+}
+
+function renderStaticMap() {
+  gIslands.selectAll('*').remove();
+  gNodes.selectAll('*').remove();
+
+  state.islands.forEach(isl => {
+    const group = gIslands.append('g')
+      .attr('class', 'island-group')
+      .style('cursor', 'pointer')
+      .on('click', () => {
+        state.selectedIslandId = isl.id;
+        updateUI();
+      });
+
+    group.selectAll('path')
+      .data(isl.cells)
+      .enter()
+      .append('path')
+      .attr('d', d => 'M' + d.poly.join('L') + 'Z')
+      .attr('fill', d => getBiomeColor(d.biome))
+      .attr('stroke', '#0f172a')
+      .attr('stroke-width', 0.8);
+
+    group.append('text')
+      .attr('x', isl.x)
+      .attr('y', isl.y + isl.radius + 14)
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#cbd5e1')
+      .attr('font-size', '11px')
+      .attr('font-weight', '600')
+      .text(isl.name);
+const node = gNodes.append('g')
+.attr('transform', 'translate(' + isl.x + ',' + isl.y + ')')
+.style('cursor', 'pointer')
+.on('click', () => {
+state.selectedIslandId = isl.id;
+updateUI();
+});
+node.append('circle')
+.attr('r', 18)
+.attr('fill', '#1e293b')
+.attr('stroke', '#38bdf8')
+.attr('stroke-width', 2.5);
+node.append('text')
+.attr('y', 4)
+.attr('text-anchor', 'middle')
+.attr('fill', '#fff')
+.attr('font-size', '10px')
+.attr('font-weight', 'bold')
+.text(isl.name.slice(0, 3).toUpperCase());
+});
+}
+function getProfessions(isl) {
+if (!isl.inhabited || isl.pop <= 0) return { farmers: 0, inventors: 0, merchants: 0, explorers: 0 };
+const foodRatio = Math.min(1, isl.food / (isl.pop * 1.5));
+const farmerShare = 0.65 - foodRatio * 0.35;
+const explorerShare = isl.tech > 20 ? 0.15 : 0.05;
+const merchantShare = isl.discovered.size > 1 ? 0.2 : 0.05;
+const inventorShare = Math.max(0.05, 1 - farmerShare - explorerShare - merchantShare);
+return {
+farmers: Math.round(isl.pop * farmerShare),
+inventors: Math.round(isl.pop * inventorShare),
+merchants: Math.round(isl.pop * merchantShare),
+explorers: Math.round(isl.pop * explorerShare)
+};
+}
+function simulationTick(dt) {
+if (state.paused) return;
+const step = dt * state.speed;
+state.year += step * 0.5;
+state.islands.forEach(isl => {
+if (!isl.inhabited) return;
+const profs = getProfessions(isl);
+const foodProduced = profs.farmers * 0.45 * isl.fertility * step;
+const foodConsumed = isl.pop * 0.22 * step;
+isl.food = Math.max(0, Math.min(2000, isl.food + foodProduced - foodConsumed));
+if (isl.food > isl.pop * 0.5) {
+isl.pop += isl.pop * 0.015 * step;
+} else if (isl.food <= 5) {
+isl.pop = Math.max(10, isl.pop - isl.pop * 0.03 * step);
+}
+isl.tech += profs.inventors * 0.08 * step;
+if (isl.tech >= 25 && Math.random() < 0.015 * profs.explorers * step) {
+const unknown = state.islands.filter(other => !isl.discovered.has(other.id));
+if (unknown.length > 0) {
+unknown.sort((a, b) => Math.hypot(a.x - isl.x, a.y - isl.y) - Math.hypot(b.x - isl.x, b.y - isl.y));
+const target = unknown[0];
+const dist = Math.hypot(target.x - isl.x, target.y - isl.y);
+if (dist < 150 + isl.tech * 3.5) {
+isl.discovered.add(target.id);
+target.discovered.add(isl.id);
+const routeId = [isl.id, target.id].sort().join('-');
+if (!state.routes.find(r => r.id === routeId)) {
+state.routes.push({
+id: routeId,
+source: isl,
+target: target,
+volume: 1
+});
+addLog('Остров ' + isl.name + ' открыл путь к острову ' + target.name + '!');
+}
+if (!target.inhabited && isl.pop > 60) {
+target.inhabited = true;
+target.pop = 25;
+isl.pop -= 25;
+target.tech = isl.tech * 0.7;
+spawnPacket(isl, target, 'migration');
+addLog('Поселенцы с ' + isl.name + ' основали колонию на ' + target.name + '!');
+}
+}
+}
+}
+isl.discovered.forEach(targetId => {
+if (targetId === isl.id) return;
+const target = state.islands[targetId];
+if (!target.inhabited) return;
+if (isl.food > target.food + 80 && Math.random() < 0.04 * step) {
+const amount = 25;
+isl.food -= amount;
+spawnPacket(isl, target, 'trade', amount);
+}
+if (isl.tech > target.tech + 10 && Math.random() < 0.03 * step) {
+spawnPacket(isl, target, 'tech', (isl.tech - target.tech) * 0.05);
+}
+});
+});
+for (let i = state.packets.length - 1; i >= 0; i--) {
+const p = state.packets[i];
+p.progress += (0.012 + (p.source.tech * 0.0002)) * step;
+if (p.progress >= 1) {
+if (p.type === 'trade') p.target.food += p.value;
+if (p.type === 'tech') p.target.tech += p.value;
+state.packets.splice(i, 1);
+}
+}
+}
+function spawnPacket(source, target, type, value = 0) {
+if (state.packets.length > 400) return;
+state.packets.push({ source, target, type, value, progress: 0 });
+}
+function getCurvePoint(p0, p1, t) {
+const mx = (p0.x + p1.x) / 2;
+const my = (p0.y + p1.y) / 2;
+const dx = p1.x - p0.x;
+const dy = p1.y - p0.y;
+const cx = mx - dy * 0.15;
+const cy = my + dx * 0.15;
+const x = (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * cx + t * t * p1.x;
+const y = (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * cy + t * t * p1.y;
+return { x, y, cx, cy };
+}
+function renderFrame() {
+const techScale = d3.scaleSequential(d3.interpolateBlues).domain([0, 100]);
+const foodScale = d3.scaleSequential(d3.interpolateYlGn).domain([0, 600]);
+gIslands.selectAll('.island-group').each(function(d, i) {
+const isl = state.islands[i];
+if (!isl) return;
+d3.select(this).selectAll('path')
+.attr('fill', cell => {
+if (state.lens === 'tech') return isl.inhabited ? techScale(Math.min(100, isl.tech)) : '#1e293b';
+if (state.lens === 'food') return isl.inhabited ? foodScale(Math.min(600, isl.food)) : '#1e293b';
+return getBiomeColor(cell.biome);
+});
+});
+const routeLines = gRoutes.selectAll('path').data(state.routes, d => d.id);
+routeLines.enter()
+.append('path')
+.attr('fill', 'none')
+.attr('stroke', '#38bdf8')
+.attr('stroke-opacity', 0.25)
+.attr('stroke-width', 1.5)
+.attr('stroke-dasharray', '4,4')
+.merge(routeLines)
+.attr('d', d => {
+const pt = getCurvePoint(d.source, d.target, 0.5);
+return 'M ' + d.source.x + ' ' + d.source.y + ' Q ' + pt.cx + ' ' + pt.cy + ' ' + d.target.x + ' ' + d.target.y;
+});
+ctx.clearRect(0, 0, width, height);
+ctx.save();
+ctx.translate(state.zoomTransform.x, state.zoomTransform.y);
+ctx.scale(state.zoomTransform.k, state.zoomTransform.k);
+state.packets.forEach(p => {
+const pos = getCurvePoint(p.source, p.target, p.progress);
+ctx.beginPath();
+ctx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2);
+ctx.fillStyle = p.type === 'trade' ? '#f59e0b' : (p.type === 'tech' ? '#38bdf8' : '#10b981');
+ctx.fill();
+});
+ctx.restore();
+}
+function updateUI() {
+document.getElementById('year-val').textContent = Math.floor(state.year);
+const inhabited = state.islands.filter(i => i.inhabited);
+const totalPop = inhabited.reduce((sum, i) => sum + Math.floor(i.pop), 0);
+document.getElementById('stat-islands').textContent = inhabited.length + ' / ' + state.islands.length;
+document.getElementById('stat-pop').textContent = totalPop;
+document.getElementById('stat-routes').textContent = state.routes.length;
+const isl = state.islands[state.selectedIslandId];
+if (isl) {
+document.getElementById('insp-name').textContent = isl.name + (isl.inhabited ? '' : ' (Необитаем)');
+document.getElementById('insp-content').style.display = 'block';
+document.getElementById('insp-pop').textContent = Math.floor(isl.pop);
+document.getElementById('insp-tech').textContent = isl.tech.toFixed(1);
+document.getElementById('bar-tech').style.width = Math.min(100, isl.tech) + '%';
+document.getElementById('insp-food').textContent = Math.floor(isl.food);
+document.getElementById('bar-food').style.width = Math.min(100, (isl.food / 500) * 100) + '%';
+const profs = getProfessions(isl);
+document.getElementById('prof-farmers').textContent = profs.farmers;
+document.getElementById('prof-inventors').textContent = profs.inventors;
+document.getElementById('prof-merchants').textContent = profs.merchants;
+document.getElementById('prof-explorers').textContent = profs.explorers;
+}
+}
+document.getElementById('btn-pause').onclick = function() {
+state.paused = !state.paused;
+this.textContent = state.paused ? 'Продолжить' : 'Пауза';
+this.classList.toggle('active', state.paused);
+};
+document.getElementById('btn-speed-1').onclick = function() {
+state.speed = 1;
+document.getElementById('btn-speed-1').classList.add('active');
+document.getElementById('btn-speed-3').classList.remove('active');
+};
+document.getElementById('btn-speed-3').onclick = function() {
+state.speed = 3;
+document.getElementById('btn-speed-3').classList.add('active');
+document.getElementById('btn-speed-1').classList.remove('active');
+};
+document.getElementById('btn-regen').onclick = generateWorld;
+document.querySelectorAll('.lens-btn').forEach(btn => {
+btn.onclick = function() {
+document.querySelectorAll('.lens-btn').forEach(b => b.classList.remove('active'));
+this.classList.add('active');
+state.lens = this.dataset.lens;
+};
+});
+window.addEventListener('resize', () => {
+width = container.clientWidth;
+height = container.clientHeight;
+canvas.width = width;
+canvas.height = height;
+});
+generateWorld();
+let lastTime = performance.now();
+function loop(now) {
+const dt = Math.min(0.1, (now - lastTime) / 1000);
+lastTime = now;
+simulationTick(dt);
+renderFrame();
+updateUI();
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
